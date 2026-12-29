@@ -22,6 +22,22 @@ public class QualityTests
     private static readonly LyricsSearchRequest Request =
         LyricsSearchRequest.ByInfo("夜に駆ける", "YOASOBI", duration: 261);
 
+    [Theory]
+    [InlineData("Different", "Elsewhere", 210, true)]
+    [InlineData("Title", "Someone", 210, true)]
+    [InlineData("Title", "Artist", 210, false)]
+    [InlineData("Different", "Elsewhere", 180, false)]
+    [InlineData("Title (Live)", "Artist feat. Guest", 220, false)]
+    [InlineData("Title", "Alias", 182, false)]
+    public void AutomaticMatch_RequiresCorroboratingEvidenceToReject(
+        string title, string artist, double length, bool conflict)
+    {
+        var lyrics = Make(title, artist, LyricsSearchRequest.ByInfo("Title", "Artist", 180), length);
+        Assert.Equal(conflict, lyrics.ConflictsWithTrack("Title", "Artist", 180));
+        lyrics.Metadata.ServiceName = HttpRemoteLyricsCache.EditedServiceName;
+        Assert.False(lyrics.ConflictsWithTrack("Title", "Artist", 180));
+    }
+
     [Fact]
     public void Quality_ExactMatchScoresHigherThanMismatch()
     {

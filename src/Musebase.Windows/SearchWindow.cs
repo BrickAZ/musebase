@@ -25,6 +25,10 @@ public sealed class SearchWindow : Window
     private readonly Button _applyButton;
     private readonly TextBlock _statusText;
     private CancellationTokenSource? _cts;
+    private string? _resultTrackKey;
+
+    private string? CurrentTrackKey => _coordinator.CurrentTrack is { } track
+        ? LyricsCacheStore.MakeKey(track.Title, track.Artist) : null;
 
     private sealed record ResultRow(Lyrics Lyrics, string Service, string Title, string Artist,
         int LineCount, string Translated, string Quality);
@@ -128,6 +132,7 @@ public sealed class SearchWindow : Window
         _cts?.Cancel();
         var cts = new CancellationTokenSource();
         _cts = cts;
+        _resultTrackKey = CurrentTrackKey;
 
         _searchButton.IsEnabled = false;
         _statusText.Text = Loc.T("search.status.searching");
@@ -140,6 +145,7 @@ public sealed class SearchWindow : Window
                 title, artist, _coordinator.CurrentTrack?.Duration?.TotalSeconds ?? 0, limit: 6);
             var service = new LyricsSearchService();
             var results = await service.SearchAllAsync(request, cts.Token);
+            if (cts.IsCancellationRequested) return;
 
             _resultList.ItemsSource = results.Select(l => new ResultRow(
                 l,
@@ -166,7 +172,7 @@ public sealed class SearchWindow : Window
         }
         finally
         {
-            _searchButton.IsEnabled = true;
+            if (!cts.IsCancellationRequested) _searchButton.IsEnabled = true;
         }
     }
 
@@ -199,6 +205,11 @@ public sealed class SearchWindow : Window
     private async Task ApplySelectedAsync()
     {
         if (_resultList.SelectedItem is not ResultRow row) return;
+        if (CurrentTrackKey != _resultTrackKey)
+        {
+            _statusText.Text = Loc.T("search.status.trackChanged");
+            return;
+        }
         await _coordinator.UseLyricsAsync(row.Lyrics);
         Close();
     }

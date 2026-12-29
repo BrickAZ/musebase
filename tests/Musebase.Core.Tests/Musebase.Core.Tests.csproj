@@ -20,4 +20,10 @@
     <ProjectReference Include="..\..\src\Musebase.Server\Musebase.Server.csproj" />
   </ItemGroup>
 
+  <!-- Pure playback rules also run in CI without a live Windows media session. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Musebase.Windows\Services\MediaSessionPolicy.cs" Link="Windows\MediaSessionPolicy.cs" />
+    <Compile Include="..\..\src\Musebase.Windows\Services\PlaybackTimeline.cs" Link="Windows\PlaybackTimeline.cs" />
+  </ItemGroup>
+
 </Project>

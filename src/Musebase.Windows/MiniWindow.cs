@@ -139,7 +139,10 @@ public sealed class MiniWindow : Window
     private bool _hasServerCover;  // 서버 커버를 걸었는가 — 재생 앱 표지로 덮지 않는다(그쪽이 더 선명하다)
     private bool _hasMeaning;      // 의미가 이미 있는가 — 버튼 글자가 이것으로 갈린다
     private bool _extrasFailed;    // 서버에 못 물어봤다 — "좋아요 없음"과 구별해 알린다
-    private string? _fetchedKey;   // 마지막으로 조회한 곡(제목|아티스트) — 상태만 바뀌면 다시 안 받는다
+    private (string Title, string? Artist, string? Album, string? Source)? _fetchedKey;
+    private bool _hasSpotifyCover;
+    private int _thumbnailRequest;
+    private bool IsSpotify => MediaSessionPolicy.IsSpotify(_fetchedKey?.Source);
 
     private readonly AppSettings _settings;
 
@@ -699,8 +702,7 @@ public sealed class MiniWindow : Window
     /// 없어 거의 즉시 오고, 서버가 이미 가진 커버도 한 번의 왕복이면 온다. 둘을 나란히 띄워
     /// 먼저 도착한 쪽을 건다.
     ///
-    /// 다만 <b>서버 커버가 오면 그쪽이 이긴다</b> — 재생 앱 표지는 300px에 로고 띠·여백이 붙어
-    /// 오는 반면 서버 것은 600px 정사각이라 훨씬 깨끗하다.
+    /// Prefer Spotify's artwork for the actual release. Other players keep the server-first policy.
     ///
     /// 그 사이 곡이 또 바뀌면 늦게 온 응답은 버린다.
     /// </summary>
@@ -708,12 +710,14 @@ public sealed class MiniWindow : Window
     {
         var epoch = ++_extrasEpoch;
         _hasServerCover = false;
+        _hasSpotifyCover = false;
         _extrasFailed = false;
         _cover.Source = null;      // 곡이 바뀌었다 — 앞 곡 표지를 남겨 두지 않는다
         ApplyMeaning(null);
         ApplyExtras(null);
 
         FetchThumbnail(epoch);
+        if (IsSpotify) RecheckSpotifyCover(epoch);
         FetchServerExtras(epoch);
         FetchMeaning(epoch);
         ChaseCover(epoch);
@@ -762,14 +766,21 @@ public sealed class MiniWindow : Window
         [TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(6),
          TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30)];
 
+    private async void RecheckSpotifyCover(int epoch)
+    {
+        // Spotify can expose the new title before replacing the old thumbnail.
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        if (epoch == _extrasEpoch) FetchThumbnail(epoch);
+    }
+
     private async void FetchThumbnail(int epoch)
     {
         if (_a.GetThumbnail is not { } thumb) return;
 
+        var request = ++_thumbnailRequest;
         var bytes = await thumb();
-        if (epoch != _extrasEpoch || _hasServerCover) return;
-        // 서버 커버가 없을 때만 쓴다 — 재생 앱 표지는 작고(300px) 로고 띠·여백이 붙어 온다.
-        ShowThumbnail(bytes);
+        if (epoch != _extrasEpoch || request != _thumbnailRequest || (_hasServerCover && !IsSpotify)) return;
+        if (ShowThumbnail(bytes) && IsSpotify) _hasSpotifyCover = true;
     }
 
     private async void FetchServerExtras(int epoch)
@@ -1162,13 +1173,13 @@ public sealed class MiniWindow : Window
     /// </summary>
     private async void LoadCover(string? url)
     {
-        if (string.IsNullOrWhiteSpace(url)) return;
+        if (_hasSpotifyCover || string.IsNullOrWhiteSpace(url)) return;
 
         var epoch = _extrasEpoch;
         try
         {
             var bytes = await Http.GetByteArrayAsync(url);
-            if (epoch != _extrasEpoch) return;
+            if (epoch != _extrasEpoch || _hasSpotifyCover) return;
 
             var bitmap = Decode(new MemoryStream(bytes, writable: false));
             if (bitmap is null) return;
@@ -1362,7 +1373,7 @@ public sealed class MiniWindow : Window
     public void SetStatus(string text) => _source.Text = text;
 
     /// <summary>곡 제목/아티스트를 갱신한다. 곡 없으면 "재생 없음".</summary>
-    public void SetTrack(string? title, string? artist)
+    public void SetTrack(string? title, string? artist, string? album = null, string? source = null)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -1372,6 +1383,9 @@ public sealed class MiniWindow : Window
             _artist.Visibility = _restArtist.Visibility = Visibility.Collapsed;
             _extrasEpoch++;          // 진행 중인 조회 결과를 버린다
             _fetchedKey = null;
+            _cover.Source = null;
+            _hasSpotifyCover = false;
+            _hasServerCover = false;
             _extrasFailed = false;
             ApplyExtras(null);
             return;
@@ -1385,7 +1399,7 @@ public sealed class MiniWindow : Window
 
         // 이 메서드는 가사 상태가 바뀔 때마다(곡당 여러 번) 불린다. 예전에는 그때마다 다시 받느라
         // 커버가 지워졌다 다시 걸려 깜빡였고 GET도 곡당 여러 번 나갔다 — 곡이 정말 바뀐 때만 받는다.
-        var key = $"{title}|{artist}";
+        var key = (title, artist, album, source);
         if (key == _fetchedKey) return;
         _fetchedKey = key;
 

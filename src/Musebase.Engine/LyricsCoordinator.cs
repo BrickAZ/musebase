@@ -191,10 +191,11 @@ public sealed class LyricsCoordinator : IDisposable
 
         _timer = _dispatcher.CreateTimer(TimeSpan.FromMilliseconds(100), Tick);
 
-        _nowPlaying.TrackChanged += track => _dispatcher.Post(() => OnTrackChanged(track));
-        _nowPlaying.IsPlayingChanged += playing => _dispatcher.Post(() =>
+        // By the time the dispatcher runs, rapid skips may have superseded this event.
+        _nowPlaying.TrackChanged += _ => _dispatcher.Post(() => OnTrackChanged(_nowPlaying.CurrentTrack));
+        _nowPlaying.IsPlayingChanged += _ => _dispatcher.Post(() =>
         {
-            if (playing) _timer.Start();
+            if (_nowPlaying.IsPlaying) _timer.Start();
             else _timer.Stop();
             EmitState(); // 재생상태 변화를 표시 상태에 반영
         });
@@ -307,7 +308,8 @@ public sealed class LyricsCoordinator : IDisposable
             yielding = result is { Pending: true, Lyrics: null } && CanShareTranslation;
             if (yielding) _yieldRetryMs = Math.Clamp(result.RetryAfterMs, 1000, 5000);
 
-            if (result.Lyrics is { } remote && !IsVocalForInstrumental(track, remote))
+            if (result.Lyrics is { } remote && !IsVocalForInstrumental(track, remote)
+                && !remote.ConflictsWithTrack(track.Title, track.Artist, track.Duration?.TotalSeconds))
             {
                 CurrentLyrics = remote;
                 _lastLineIndex = int.MinValue;
@@ -375,7 +377,8 @@ public sealed class LyricsCoordinator : IDisposable
                     skippedVocal++;
                     continue;
                 }
-                if (CurrentLyrics is null || CandidateScore(lyrics) > CandidateScore(CurrentLyrics))
+                if (lyrics.ConflictsWithTrack(track.Title, track.Artist, track.Duration?.TotalSeconds)) continue;
+                if (CurrentLyrics is null || CandidateScore(lyrics, track) > CandidateScore(CurrentLyrics, track))
                 {
                     CurrentLyrics = lyrics;
                     _lastLineIndex = int.MinValue; // 라인 재계산 강제
@@ -388,8 +391,8 @@ public sealed class LyricsCoordinator : IDisposable
             }
 
             // 검색 1회 완료 — 트랙이 교체됐으면(취소) 발화하지 않는다
-            if (!cts.Token.IsCancellationRequested)
-                TrackLyricsSearch(request, diagnostics);
+            if (cts.IsCancellationRequested) return;
+            TrackLyricsSearch(request, diagnostics);
 
             // 양보: 저쪽 기기가 번역본을 올릴 시간을 잠깐 준다. 원문은 이미 화면에 있으므로
             // 여기서 기다려도 표시가 늦어지지 않는다(번역은 원래 나중에 붙는다).
@@ -408,6 +411,7 @@ public sealed class LyricsCoordinator : IDisposable
                 await TranslateAsync(chineseCandidate, cts.Token);
             }
 
+            if (cts.IsCancellationRequested) return;
             if (CurrentLyrics is null && instrumentalTitle)
             {
                 // 연주곡일 가능성이 높다 — "가사 없음" 대신 그렇게 알린다. 표시(기억)는 하지 않는다:
@@ -563,8 +567,9 @@ public sealed class LyricsCoordinator : IDisposable
         var cts = new CancellationTokenSource();
         _searchCts = cts;
 
-        Unsuppress(CurrentTrack); // 사용자가 직접 고른 가사이므로 억제 해제
-        if (CurrentTrack is { } picked && InstrumentalTrackKeys.Contains(LyricsCacheStore.MakeKey(picked.Title, picked.Artist)))
+        var selectedTrack = CurrentTrack;
+        Unsuppress(selectedTrack); // 사용자가 직접 고른 가사이므로 억제 해제
+        if (selectedTrack is { } picked && InstrumentalTrackKeys.Contains(LyricsCacheStore.MakeKey(picked.Title, picked.Artist)))
         {
             RememberInstrumental(picked, false); // 직접 고른 가사가 있으니 연주곡이 아니다
             _ = RemoteCache?.SetInstrumentalAsync(picked.Title, picked.Artist, false);
@@ -573,9 +578,9 @@ public sealed class LyricsCoordinator : IDisposable
         CurrentLyrics = lyrics;
         _lastLineIndex = int.MinValue;
         RaiseStatus(new LyricsStatus(
-            LyricsStatusKind.Manual, CurrentTrack?.ToString() ?? "", lyrics.Metadata.ServiceName ?? ""));
+            LyricsStatusKind.Manual, selectedTrack?.ToString() ?? "", lyrics.Metadata.ServiceName ?? ""));
         await TranslateAsync(lyrics, cts.Token);
-        if (CurrentTrack is { } track && !cts.Token.IsCancellationRequested)
+        if (selectedTrack is { } track && !cts.IsCancellationRequested && ReferenceEquals(CurrentLyrics, lyrics))
         {
             Cache?.Set(track.Title, track.Artist, lyrics);
             _ = RemoteCache?.SetAsync(track.Title, track.Artist, lyrics); // 수동 선택본도 공유
@@ -647,7 +652,8 @@ public sealed class LyricsCoordinator : IDisposable
         {
             var stats = new TranslationRunStats();
             var changed = await service.EnsureTranslatedAsync(lyrics, TargetLanguage, ct, stats);
-            if (changed > 0 && ReferenceEquals(CurrentLyrics, lyrics))
+            if (ct.IsCancellationRequested || !ReferenceEquals(CurrentLyrics, lyrics)) return;
+            if (changed > 0)
                 _lastLineIndex = int.MinValue; // 번역 반영 위해 현재 라인 재발행
 
             // 번역 표시 상태 판정: API로 채워야 했는데 실패로 못 채운 라인이 남으면 실패(한도초과 등),
@@ -711,9 +717,13 @@ public sealed class LyricsCoordinator : IDisposable
     /// </summary>
     private bool HasTargetTranslation(Lyrics lyrics) => TranslationCoverage.IsTranslated(lyrics, TargetLangLower);
 
-    private double CandidateScore(Lyrics lyrics)
+    private double CandidateScore(Lyrics lyrics, TrackInfo track)
     {
         var quality = lyrics.Quality();
+        // Translation bonuses must not outrank a matching recording by themselves.
+        if (track.Duration is { TotalSeconds: > 0 } duration && lyrics.Length is > 0 and double length
+            && Math.Abs(length - duration.TotalSeconds) >= 10)
+            return quality - 0.20;
         if (!TargetIsChinese || quality < 0.80) return quality;
         var (needed, translated) = TranslationCoverage.Count(lyrics, TargetLanguage);
         return needed > 0 ? quality + 0.12 * translated / needed : quality;
@@ -747,7 +757,8 @@ public sealed class LyricsCoordinator : IDisposable
             if (ct.IsCancellationRequested || !ReferenceEquals(CurrentLyrics, current)) return false;
             // 언어 목록(langs)이 아니라 실제 채워진 정도로 본다 — 방금 올린 "한 줄만 번역된" 판을
             // 서버 번역으로 착각해 기다림을 끝내면 안 된다.
-            if (result.Lyrics is not { } shared || !HasTargetTranslation(shared)) continue;
+            if (result.Lyrics is not { } shared || !HasTargetTranslation(shared)
+                || shared.ConflictsWithTrack(track.Title, track.Artist, track.Duration?.TotalSeconds)) continue;
 
             CurrentLyrics = shared;
             _lastLineIndex = int.MinValue; // 번역이 붙은 줄로 다시 발행
@@ -788,7 +799,7 @@ public sealed class LyricsCoordinator : IDisposable
     private void PersistTranslated(Lyrics lyrics)
     {
         if (!ReferenceEquals(CurrentLyrics, lyrics)) return;
-        if (CurrentTrack is not { } track) return;
+        if (CurrentTrack is not { } track || LyricsCacheStore.MakeKey(track.Title, track.Artist) != _searchedTrackKey) return;
 
         try
         {

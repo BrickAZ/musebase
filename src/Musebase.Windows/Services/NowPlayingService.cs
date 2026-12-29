@@ -19,6 +19,11 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
     private Session? _session;
     private readonly object _lock = new();
     private Timer? _pollTimer;
+    private Session? _metadataSession;
+    private long _metadataVersion;
+    private long _lastMetadataRead;
+    private bool _metadataPending;
+    private bool _polling;
 
     // 재생 소스 선택: "auto" = 자동 감지, 그 외 = 특정 SourceAppUserModelId로 고정.
     private string _sourceMode = "auto";
@@ -40,6 +45,7 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
     {
         "youtube", "netflix", "disneyplus", "primevideo", "twitch", "vlc", "potplayer",
         "kmplayer", "gomplayer", "mpc-hc", "kodi", "plex", "wavve", "tving", "coupangplay",
+        "openai.codex_", "nvidia broadcast",
         "podcast", "pocketcasts", "overcast", "castbox", "audible", "spreaker", "stitcher",
     };
 
@@ -71,10 +77,7 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
         return false;
     }
 
-    // 위치 떨림 완화용 상태 (같은 곡 재생 중 작은 역행 흡수)
-    private TimeSpan _smoothedPosition = TimeSpan.MinValue;
-    private string? _smoothedTrackKey;
-    private static readonly TimeSpan BackwardTolerance = TimeSpan.FromSeconds(1.0);
+    private PlaybackTimeline _timeline = new();
 
     public TrackInfo? CurrentTrack { get; private set; }
 
@@ -97,7 +100,7 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
         var service = new NowPlayingService();
         service._manager = await SessionManager.RequestAsync();
         service._manager.CurrentSessionChanged += (_, _) => service.SelectBestSession();
-        service._manager.SessionsChanged += (_, _) => { service.LogSessions(); service.SelectBestSession(); };
+        service._manager.SessionsChanged += (_, _) => { service.LogSessions(); service.SelectBestSession(rebind: true); };
         service.LogSessions();
         service.SelectBestSession();
 
@@ -106,7 +109,7 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
         // 아울러 매 폴링마다 최적 세션을 재선택한다: Windows 10에서 Spotify가
         // "현재 세션"으로 잡히지 않아(다른 앱이 current) 인식이 안 되던 문제를 해결.
         service._pollTimer = new Timer(
-            _ => { service.SelectBestSession(); service.RefreshPlayback(); }, null,
+            _ => service.Poll(), null,
             TimeSpan.FromMilliseconds(250), TimeSpan.FromMilliseconds(250));
         return service;
     }
@@ -116,9 +119,8 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
     /// 열거해 '재생 중'인 세션을 우선한다(Win10에서 Spotify가 current로 안 잡히는 문제 대응).
     /// 선택이 바뀔 때만 재구독한다.
     /// </summary>
-    private void SelectBestSession()
+    private void SelectBestSession(bool rebind = false)
     {
-        bool changed;
         string? pickedId;
         lock (_lock)
         {
@@ -126,35 +128,33 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
             if (manager is null) return;
 
             var best = PickBestSession(manager);
-            if (SameSession(best, _session)) return;
+            if (ReferenceEquals(best, _session) || (!rebind && SameSession(best, _session))) return;
 
             if (_session is not null)
             {
                 _session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
                 _session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
             }
+            _metadataVersion++;
+            if (!SameSession(best, _session)) _timeline = new PlaybackTimeline();
             _session = best;
             if (_session is not null)
             {
                 _session.MediaPropertiesChanged += OnMediaPropertiesChanged;
                 _session.PlaybackInfoChanged += OnPlaybackInfoChanged;
             }
-            changed = true;
             pickedId = best?.SourceAppUserModelId;
         }
 
-        if (changed)
-        {
-            Musebase.Windows.Log.Write($"[smtc] 선택: {pickedId ?? "(없음)"} (모드={_sourceMode}, 브라우저포함={_includeBrowsers})");
-            _ = RefreshTrackAsync();
-            RefreshPlayback();
-        }
+        Log.Write($"[smtc] 선택: {pickedId ?? "(없음)"} (모드={_sourceMode}, 브라우저포함={_includeBrowsers})");
+        _ = RefreshTrackAsync();
+        RefreshPlayback();
     }
 
     /// <summary>
     /// 부착할 세션을 결정한다.
     /// - 특정 소스로 고정된 경우: 그 SourceAppUserModelId 세션만 사용(없으면 표시 안 함).
-    /// - 자동: current가 재생 중이면 그대로, 아니면 재생 중인 세션, 그래도 없으면 current/첫 세션.
+    /// - 자동: 일시 정지된 Spotify도 우선하며 종료하면 다른 세션으로 전환한다.
     ///   단, 브라우저 세션은 (옵션이 꺼져 있으면) 후보에서 제외한다 —
     ///   Firefox의 YouTube 영상 등을 음악으로 오인식하지 않도록.
     /// </summary>
@@ -162,13 +162,13 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
     {
         IReadOnlyList<Session> sessions;
         try { sessions = manager.GetSessions(); }
-        catch { return null; }
+        catch { return _session; }
 
         // 특정 플레이어로 고정
         if (!IsAuto)
         {
             foreach (var s in sessions)
-                if (string.Equals(s.SourceAppUserModelId, _sourceMode, StringComparison.OrdinalIgnoreCase))
+                if (MediaSessionPolicy.Matches(s.SourceAppUserModelId, _sourceMode) && !IsClosed(s))
                     return s;
             return null; // 지정 플레이어가 실행 중이 아니면 표시하지 않음
         }
@@ -177,10 +177,11 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
         bool Eligible(Session s)
         {
             var id = s.SourceAppUserModelId;
+            if (MediaSessionPolicy.IsSpotify(id) && IsClosed(s)) return false;
             if (_preferredSources.Length > 0)
             {
                 foreach (var preferred in _preferredSources)
-                    if (string.Equals(id, preferred, StringComparison.OrdinalIgnoreCase)) return true;
+                    if (MediaSessionPolicy.Matches(id, preferred)) return true;
                 return false;
             }
             if (!_includeBrowsers && IsBrowserSource(id)) return false;
@@ -189,18 +190,30 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
 
         Session? current = null;
         try { current = manager.GetCurrentSession(); } catch { /* 레이스 */ }
-        if (current is not null && Eligible(current) && IsSessionPlaying(current)) return current;
+        return MediaSessionPolicy.Choose(sessions, current, s => s.SourceAppUserModelId, Eligible, IsSessionPlaying);
+    }
 
-        Session? firstEligible = null;
-        foreach (var s in sessions)
+    private void Poll()
+    {
+        lock (_lock)
         {
-            if (!Eligible(s)) continue;
-            firstEligible ??= s;
-            if (IsSessionPlaying(s)) return s;
+            if (_polling || _manager is null) return;
+            _polling = true;
         }
-
-        if (current is not null && Eligible(current)) return current;
-        return firstEligible;
+        try
+        {
+            SelectBestSession();
+            RefreshPlayback();
+            // Recover from missed MediaPropertiesChanged events without reading metadata every tick.
+            lock (_lock)
+                if (_session is null || Environment.TickCount64 - _lastMetadataRead < (_metadataPending ? 10_000 : 2_000)) return;
+            _ = RefreshTrackAsync();
+        }
+        catch (Exception e)
+        {
+            Log.Write($"[smtc] Poll failed: {e.GetType().Name}");
+        }
+        finally { lock (_lock) _polling = false; }
     }
 
     /// <summary>SMTC 세션 목록을 로그에 남긴다(Win10 Spotify 미인식 등 진단용).</summary>
@@ -322,6 +335,12 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
         catch { return false; }
     }
 
+    private static bool IsClosed(Session session)
+    {
+        try { return session.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Closed; }
+        catch { return false; }
+    }
+
     private static bool IsSessionPlaying(Session session)
     {
         try
@@ -365,6 +384,14 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
         try
         {
             var props = await session.TryGetMediaPropertiesAsync();
+            var (artist, album) = ArtistAlbum(session, props.Artist, props.AlbumTitle);
+            bool StillCurrent()
+            {
+                lock (_lock)
+                    return ReferenceEquals(session, _session) && CurrentTrack is { } track &&
+                        track.Title == props.Title && track.Artist == artist && track.Album == album;
+            }
+            if (!StillCurrent()) return null;
             if (props.Thumbnail is not { } reference) return null;
 
             using var stream = await reference.OpenReadAsync();
@@ -374,7 +401,7 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
             using var reader = new global::Windows.Storage.Streams.DataReader(stream);
             await reader.LoadAsync((uint)stream.Size);
             reader.ReadBytes(bytes);
-            return bytes;
+            return StillCurrent() ? bytes : null;
         }
         catch (Exception)
         {
@@ -386,6 +413,11 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
     /// 애플 뮤직 등은 SMTC 아티스트 칸에 "아티스트 — 앨범"을 한 문자열로 넣는다. 가사 검색이 맞으려면
     /// 아티스트만 남겨야 하므로 구분 기호 뒤를 떼고, 앨범이 비어 있으면 그 자리를 앨범으로 쓴다.
     /// </summary>
+    private static (string Artist, string Album) ArtistAlbum(Session session, string? artist, string? album) =>
+        MediaSessionPolicy.IsSpotify(session.SourceAppUserModelId)
+            ? (artist ?? "", album ?? "")
+            : NormalizeArtistAlbum(artist, album);
+
     private static (string Artist, string Album) NormalizeArtistAlbum(string? artist, string? album)
     {
         artist ??= "";
@@ -407,7 +439,14 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
     private async Task RefreshTrackAsync()
     {
         Session? session;
-        lock (_lock) session = _session;
+        long version;
+        lock (_lock)
+        {
+            session = _session;
+            version = ++_metadataVersion;
+            _lastMetadataRead = Environment.TickCount64;
+            _metadataPending = true;
+        }
 
         TrackInfo? track = null;
         var isAd = false;
@@ -416,9 +455,14 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
             try
             {
                 var props = await session.TryGetMediaPropertiesAsync();
-                var timeline = session.GetTimelineProperties();
-                var duration = timeline.EndTime > TimeSpan.Zero ? timeline.EndTime : (TimeSpan?)null;
-                var (artist, album) = NormalizeArtistAlbum(props.Artist, props.AlbumTitle);
+                TimeSpan? duration = null;
+                try
+                {
+                    var end = session.GetTimelineProperties().EndTime;
+                    if (end > TimeSpan.Zero) duration = end;
+                }
+                catch { /* Metadata can arrive before the first timeline sample. */ }
+                var (artist, album) = ArtistAlbum(session, props.Artist, props.AlbumTitle);
 
                 // 광고 구간은 곡이 아니다 — 트랙을 만들지 않아 가사 검색·서버 조회가 아예 돌지 않는다.
                 // SMTC에는 광고 플래그·mediaId가 없으므로 실측 검증된 신호 ③(아티스트=Spotify +
@@ -432,88 +476,72 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
             }
             catch
             {
-                // 세션이 사라지는 타이밍 레이스 — 트랙 없음으로 처리
+                // Do not turn a transient metadata read failure into a track change.
+                lock (_lock)
+                {
+                    if (version != _metadataVersion) return;
+                    _metadataPending = false;
+                    if (ReferenceEquals(_metadataSession, session)) return;
+                }
             }
         }
 
-        if (track is not null) LastTrack = track;
-
-        if (isAd != IsAdvertisement)
+        bool adChanged, trackChanged;
+        lock (_lock)
         {
+            // Old requests may finish after a skip or after another app takes over.
+            if (version != _metadataVersion || !ReferenceEquals(session, _session)) return;
+            _metadataPending = false;
+            _metadataSession = session;
+            adChanged = isAd != IsAdvertisement;
+            trackChanged = !Equals(track, CurrentTrack);
+            if (track is not null && LastTrack is { } previous && track.SourceAppId == previous.SourceAppId &&
+                (track.Title != previous.Title || (track.Artist != previous.Artist &&
+                 track.Artist.Length != 0 && previous.Artist.Length != 0)))
+                _timeline.ChangeTrack(DateTimeOffset.UtcNow);
+            if (track is not null) LastTrack = track;
+            if (session is null) LastTrack = null;
             IsAdvertisement = isAd;
-            AdvertisementChanged?.Invoke(isAd);
-        }
-
-        if (!Equals(track, CurrentTrack))
-        {
             CurrentTrack = track;
-            TrackChanged?.Invoke(track);
         }
+        if (adChanged) AdvertisementChanged?.Invoke(isAd);
+        if (trackChanged) TrackChanged?.Invoke(track);
     }
 
     private void RefreshPlayback()
     {
-        Session? session;
-        lock (_lock) session = _session;
-
-        var playing = false;
-        try
+        bool playing;
+        lock (_lock)
         {
-            playing = session?.GetPlaybackInfo().PlaybackStatus
-                == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-        }
-        catch
-        {
-            // 세션 소멸 레이스
-        }
-
-        if (playing != IsPlaying)
-        {
+            try
+            {
+                var info = _session?.GetPlaybackInfo();
+                playing = info?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+                _timeline.SetPlayback(playing, info?.PlaybackRate, DateTimeOffset.UtcNow);
+            }
+            catch { return; } // A single missed sample is not a pause.
+            if (playing == IsPlaying) return;
             IsPlaying = playing;
-            IsPlayingChanged?.Invoke(playing);
         }
+        IsPlayingChanged?.Invoke(playing);
     }
 
-    /// <summary>
-    /// 보간된 현재 재생 위치. SMTC 타임라인은 앱별로 갱신이 드물어
-    /// LastUpdatedTime 이후 경과분을 더한다 (Spike.Smtc에서 검증).
-    /// 새 타임라인 갱신 때 값이 뒤로 튀는 떨림(특히 Apple Music)을 막기 위해
-    /// 같은 곡 재생 중 1초 미만의 역행은 흡수한다(큰 변화=시킹은 그대로 반영).
-    /// </summary>
     public TimeSpan? GetEstimatedPosition()
     {
         Session? session;
         lock (_lock) session = _session;
         if (session is null) return null;
-
-        TimeSpan position;
-        bool playing = IsPlaying;
         try
         {
             var timeline = session.GetTimelineProperties();
-            position = timeline.Position;
-            if (playing)
+            lock (_lock)
             {
-                var elapsed = DateTimeOffset.Now - timeline.LastUpdatedTime;
-                if (elapsed > TimeSpan.Zero && elapsed < TimeSpan.FromMinutes(30))
-                    position += elapsed;
+                if (!ReferenceEquals(session, _session)) return null;
+                return _timeline.Estimate(timeline.Position, timeline.LastUpdatedTime,
+                    timeline.EndTime, DateTimeOffset.UtcNow);
             }
         }
-        catch
-        {
-            return null;
-        }
-
-        var trackKey = CurrentTrack is { } t ? $"{t.Title}|{t.Artist}" : null;
-        if (playing && trackKey == _smoothedTrackKey && _smoothedPosition != TimeSpan.MinValue)
-        {
-            var delta = position - _smoothedPosition;
-            if (delta < TimeSpan.Zero && delta > -BackwardTolerance)
-                position = _smoothedPosition; // 작은 역행은 유지
-        }
-        _smoothedPosition = position;
-        _smoothedTrackKey = trackKey;
-        return position;
+        catch { return null; }
     }
 
     public void Dispose()
@@ -522,6 +550,9 @@ public sealed class NowPlayingService : INowPlayingSource, IDisposable
         _pollTimer = null;
         lock (_lock)
         {
+            _manager = null;
+            _metadataSession = null;
+            _metadataVersion++;
             if (_session is not null)
             {
                 _session.MediaPropertiesChanged -= OnMediaPropertiesChanged;

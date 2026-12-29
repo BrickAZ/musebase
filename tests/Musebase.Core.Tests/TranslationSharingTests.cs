@@ -381,6 +381,35 @@ public class TranslationSharingTests
 
     // ---- 배선 ----
 
+    [Fact]
+    public async Task UnrelatedRemoteLyricsFallBackToTheActualSong()
+    {
+        var remote = new FakeRemoteCache("[ti:XYZ]\n[ar:ZZZ]\n[00:00.00]wrong");
+        using var coordinator = NewCoordinator(remote, out _,
+            provider: new StubProvider("[ti:Song]\n[ar:Artist]\n[00:00.00]correct"));
+        coordinator.Start();
+        var result = await remote.WaitForUploadAsync();
+        Assert.Contains("correct", result.Lrc);
+        Assert.DoesNotContain("wrong", result.Lrc);
+    }
+
+    [Fact]
+    public async Task AShorterRecordingWithTranslationsDoesNotWinAgainstMatchingTiming()
+    {
+        var remote = new FakeRemoteCache(null);
+        var source = new FakeSource { CurrentTrack = new TrackInfo("Song", "Artist", "", TimeSpan.FromSeconds(180), "Spotify.exe") };
+        var other = new StubProvider("[ti:Song]\n[ar:Artist]\n[length:135]\n[00:00.00]alternate\n[00:00.00][tr]测试");
+        var correct = new StubProvider("[ti:Song]\n[ar:Artist]\n[length:180]\n[00:00.00]correct");
+        using var coordinator = new LyricsCoordinator(source, new InlineDispatcher(), new LyricsSearchService(other, correct))
+        {
+            RemoteCache = remote,
+            TargetLanguage = "ZH",
+        };
+        coordinator.Start();
+        var result = await remote.WaitForUploadAsync();
+        Assert.Contains("correct", result.Lrc);
+    }
+
     private static LyricsCoordinator NewCoordinator(
         FakeRemoteCache remote, out FakeSource source,
         LyricsCacheStore? cache = null, FakeTranslator? translator = null, ILyricsProvider? provider = null,

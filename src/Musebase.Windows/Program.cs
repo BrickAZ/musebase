@@ -190,12 +190,12 @@ internal static class Program
             // 일시정지 중 오버레이 자동 숨김 (--demo에서는 재생 상태가 없으므로 제외)
             if (!args.Contains("--demo"))
             {
-                overlay.SetPausedSuppressed(!nowPlaying.IsPlaying);
-                nowPlaying.IsPlayingChanged += playing =>
-                    app.Dispatcher.BeginInvoke(() => overlay.SetPausedSuppressed(!playing));
+                overlay.SetPausedSuppressed(!fillerSource.IsPlaying);
+                fillerSource.IsPlayingChanged += _ =>
+                    app.Dispatcher.BeginInvoke(() => overlay.SetPausedSuppressed(!fillerSource.IsPlaying));
 
                 // 재생 상태 변경 시 미니창 재생 버튼(재생/일시정지·활성) 갱신.
-                nowPlaying.IsPlayingChanged += _ =>
+                fillerSource.IsPlayingChanged += _ =>
                     app.Dispatcher.BeginInvoke(() => miniWindow?.RefreshPlayback());
             }
 
@@ -747,7 +747,7 @@ internal static class Program
                 OpenSettings: OpenSettings,
                 Exit: ExitApp,
                 GetControls: () => fillerSource.GetControls(),
-                IsPlaying: () => nowPlaying.IsPlaying,
+                IsPlaying: () => fillerSource.IsPlaying,
                 OnPrevious: MediaPrevious,
                 OnPlayPause: MediaPlayPause,
                 OnNext: MediaNext,
@@ -792,7 +792,8 @@ internal static class Program
                 coordinator.CurrentTrack is { } track
                     ? ask(track) ?? Task.FromResult<Musebase.Core.Search.SongExtras?>(null)
                     : Task.FromResult<Musebase.Core.Search.SongExtras?>(null);
-            miniWindow.SetTrack(coordinator.CurrentTrack?.Title, coordinator.CurrentTrack?.Artist);
+            var initialTrack = coordinator.CurrentTrack;
+            miniWindow.SetTrack(initialTrack?.Title, initialTrack?.Artist, initialTrack?.Album, initialTrack?.SourceAppId);
             if (coordinator.CurrentStatus is { } cs) miniWindow.SetStatus(LocalizeStatusShort(cs));
             miniWindow.RefreshLyricsFeatures();
             // 앨범 커버 창이므로 시작할 때 바로 보여 준다(예전에는 최소화 상태로 숨어 있었다).
@@ -917,7 +918,7 @@ internal static class Program
             {
                 var mode = nowPlaying.SourceMode;
                 if (string.Equals(mode, "auto", StringComparison.OrdinalIgnoreCase)) return null;
-                if (nowPlaying.GetAvailableSources().Contains(mode, StringComparer.OrdinalIgnoreCase)) return null;
+                if (nowPlaying.GetAvailableSources().Any(id => MediaSessionPolicy.Matches(id, mode))) return null;
                 return Loc.T("status.sourceNotRunning", ("source", mode));
             }
 
@@ -952,7 +953,7 @@ internal static class Program
                 if (miniWindow is not { } mw) return;
                 var ad = AdPlaying();
                 var track = ad && fillerSource.Filler is null ? nowPlaying.LastTrack : coordinator.CurrentTrack;
-                mw.SetTrack(track?.Title, track?.Artist);
+                mw.SetTrack(track?.Title, track?.Artist, track?.Album, track?.SourceAppId);
                 mw.RefreshLyricsFeatures();
                 mw.RefreshPlayback();
             }

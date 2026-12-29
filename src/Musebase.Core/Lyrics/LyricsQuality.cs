@@ -1,3 +1,5 @@
+using Musebase.Core.Search;
+
 namespace Musebase.Core;
 
 /// <summary>
@@ -66,6 +68,34 @@ public static class LyricsQuality
         }
         return IsCaseInsensitiveSimilar(title, term.Title!)
             && IsCaseInsensitiveSimilar(artist, term.Artist!);
+    }
+
+    // A provider can return an unrelated first result. Only reject strong conflicts:
+    // missing tags, aliases and translated titles alone do not rule out a match.
+    public static bool ConflictsWithTrack(this Lyrics lyrics, string title, string artist, double? duration)
+    {
+        if (lyrics.Metadata.ServiceName == HttpRemoteLyricsCache.EditedServiceName) return false;
+        if (!lyrics.IdTags.TryGetValue(Lyrics.TagTitle, out var candidateTitle) ||
+            !lyrics.IdTags.TryGetValue(Lyrics.TagArtist, out var candidateArtist)) return false;
+
+        static bool Different(string a, string b)
+        {
+            static string Fold(string s) => new(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+            var left = Fold(a);
+            var right = Fold(b);
+            return left.Length != 0 && right.Length != 0 &&
+                   !left.Contains(right) && !right.Contains(left) && Similarity(left, right) < 0.5;
+        }
+
+        bool wrongTitle = Different(SearchTermCleaner.CleanTitle(title), SearchTermCleaner.CleanTitle(candidateTitle));
+        bool wrongArtist = Different(SearchTermCleaner.CleanArtist(artist), SearchTermCleaner.CleanArtist(candidateArtist));
+        if (duration is > 0 && lyrics.Length is > 0 and double length)
+        {
+            double gap = Math.Abs(length - duration.Value);
+            if (gap <= 2) return false;
+            if (gap >= 10 && (wrongTitle || wrongArtist)) return true;
+        }
+        return wrongTitle && wrongArtist;
     }
 
     private static bool IsUnwantedAlternateVersion(Lyrics lyrics)

@@ -27,11 +27,12 @@ public sealed class FillerAwareNowPlaying : INowPlayingSource
 
         _inner.TrackChanged += _ => Refresh();
         _inner.IsPlayingChanged += _ => Refresh();
+        _inner.AdvertisementChanged += _ => Refresh();
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) =>
         {
-            var filler = FillerNowPlaying.TryRead();
+            var filler = _inner.IsAdvertisement ? FillerNowPlaying.TryRead() : null;
             lock (_gate) _filler = filler;
             Refresh();
         };
@@ -95,6 +96,7 @@ public sealed class FillerAwareNowPlaying : INowPlayingSource
 
         lock (_gate)
         {
+            if (!_inner.IsAdvertisement) _filler = null;
             track = _filler is { } f
                 ? new TrackInfo(f.Title, f.Artist, f.Album, f.Duration, SourceAppId)
                 : _inner.CurrentTrack;
