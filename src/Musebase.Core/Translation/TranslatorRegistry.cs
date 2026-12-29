@@ -63,6 +63,9 @@ public static class TranslatorRegistry
     /// 유료 키 필수로 바뀌어(2026) MyMemory를 기본 무키 엔진으로 사용한다.</summary>
     public const string DefaultFreeEngine = "mymemory";
 
+    /// <summary>Google 번역의 비공식 무키 웹 엔진.</summary>
+    public const string GoogleWebEngine = "google-web";
+
     /// <summary>LibreTranslate 기본 엔드포인트(설정으로 자체호스팅 인스턴스로 교체 가능).</summary>
     public const string DefaultLibreEndpoint = "https://libretranslate.com";
 
@@ -84,6 +87,9 @@ public static class TranslatorRegistry
                 ? null
                 : new GoogleTranslateTranslator(o.GoogleApiKey!, o.Http),
             ShortName: "Google Cloud Translation"),
+        new(GoogleWebEngine, "Google Translate (웹·무키)", RequiresApiKey: false, IsFree: true,
+            o => new GoogleWebTranslator(o.Http),
+            ShortName: "Google Translate (Web)"),
         new("openrouter", "OpenRouter (LLM·모델 자유 선택)", RequiresApiKey: true, IsFree: false,
             o => string.IsNullOrWhiteSpace(o.OpenRouterApiKey)
                 ? null
