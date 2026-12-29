@@ -33,6 +33,7 @@ public sealed class LyricsCoordinator : IDisposable
 
     // 마지막으로 검색 파이프라인을 돌린 곡("제목|아티스트"). 같은 곡이 다시 통지되면 건너뛴다.
     private string? _searchedTrackKey;
+    private TrackInfo? _matchedTrack;
 
     /// <summary>번역 양보를 포기하기까지의 시간(ms). 이 안에 안 오면 직접 번역한다.</summary>
     private const int YieldBudgetMs = 8000;
@@ -91,6 +92,12 @@ public sealed class LyricsCoordinator : IDisposable
 
     /// <summary>곡 단위 가사 캐시 (히트 시 네트워크 검색 생략)</summary>
     public LyricsCacheStore? Cache { get; set; }
+
+    public LyricsMatchPolicy? MatchPolicy
+    {
+        get => _search.MatchPolicy;
+        set => _search.MatchPolicy = value;
+    }
 
     /// <summary>
     /// 원격 가사 캐시(개인 서버). null이면 사용하지 않는다. 로컬 캐시 미스와 제공자 검색 **사이**에
@@ -218,12 +225,13 @@ public sealed class LyricsCoordinator : IDisposable
         // 같아야 같은 값이다), 그때마다 파이프라인을 다시 돌리면 **가사 서버·제공자에 같은 요청이
         // 두 번** 나간다(실측: 안드로이드에서 1~8초 간격 중복 조회). 표시 상태는 갱신해 준다.
         var trackKey = track is null ? null : LyricsCacheStore.MakeKey(track.Title, track.Artist);
-        if (trackKey is not null && trackKey == _searchedTrackKey)
+        if (track is not null && trackKey == _searchedTrackKey && !NeedsRematch(track))
         {
             EmitState(); // 길이·앨범 등 바뀐 메타데이터는 반영
             return;
         }
         _searchedTrackKey = trackKey;
+        _matchedTrack = track;
 
         _searchCts?.Cancel();
         CurrentLyrics = null;
@@ -268,7 +276,7 @@ public sealed class LyricsCoordinator : IDisposable
         }
 
         // 1) 캐시 히트면 네트워크 검색 생략 (번역 포함 저장분이라 오프라인도 동작)
-        if (Cache?.Get(track.Title, track.Artist) is { } cached && !IsVocalForInstrumental(track, cached))
+        if (Cache?.Get(track.Title, track.Artist) is { } cached && CanUseLocal(track, cached))
         {
             CurrentLyrics = cached;
             _lastLineIndex = int.MinValue;
@@ -288,7 +296,7 @@ public sealed class LyricsCoordinator : IDisposable
             await TranslateAsync(cached, cacheCts.Token, persistAfter: true);
             // 보충 번역 뒤에도 대상 언어가 없으면(번역기 없음·실패·한도) 서버가 그 뒤 채웠을 수 있다 —
             // 로컬 캐시에는 재검증이 없어, 여기서 묻지 않으면 서버 번역이 이 기기엔 영영 오지 않는다.
-            if (CanReceiveServerTranslation && !HasTargetTranslation(cached))
+            if (!cached.Metadata.IsManualSelection && CanReceiveServerTranslation && !HasTargetTranslation(cached))
                 await TryTakeServerTranslationAsync(track, cached, pollMs: 0, budgetMs: 0, cacheCts.Token);
             return;
         }
@@ -309,7 +317,7 @@ public sealed class LyricsCoordinator : IDisposable
             if (yielding) _yieldRetryMs = Math.Clamp(result.RetryAfterMs, 1000, 5000);
 
             if (result.Lyrics is { } remote && !IsVocalForInstrumental(track, remote)
-                && !remote.ConflictsWithTrack(track.Title, track.Artist, track.Duration?.TotalSeconds))
+                && MatchScore(track, remote, "server") is not null)
             {
                 CurrentLyrics = remote;
                 _lastLineIndex = int.MinValue;
@@ -367,6 +375,7 @@ public sealed class LyricsCoordinator : IDisposable
             // 괄호를 떼고 보컬 원곡 가사를 찾아와 연주곡 위에 가사가 붙던 문제를 막는다.
             var instrumentalTitle = InstrumentalTitle.Looks(track.Title);
             var skippedVocal = 0;
+            var bestScore = double.NegativeInfinity;
 
             // 첫 결과 우선 표시 후 더 좋은 후보로 교체 (지연 체감 최소화)
             await foreach (var lyrics in _search.SearchAsync(request, cts.Token, diagnostics))
@@ -377,13 +386,15 @@ public sealed class LyricsCoordinator : IDisposable
                     skippedVocal++;
                     continue;
                 }
-                if (lyrics.ConflictsWithTrack(track.Title, track.Artist, track.Duration?.TotalSeconds)) continue;
-                if (CurrentLyrics is null || CandidateScore(lyrics, track) > CandidateScore(CurrentLyrics, track))
+                if (MatchScore(_matchedTrack ?? track, lyrics, "search") is not double score) continue;
+                if (score > bestScore)
                 {
+                    bestScore = score;
                     CurrentLyrics = lyrics;
                     _lastLineIndex = int.MinValue; // 라인 재계산 강제
                     RaiseStatus(new LyricsStatus(
-                        LyricsStatusKind.Found, track.ToString(), lyrics.Metadata.ServiceName ?? "", lyrics.Quality()));
+                        LyricsStatusKind.Found, track.ToString(), lyrics.Metadata.ServiceName ?? "",
+                        MatchPolicy is null ? lyrics.Quality() : score));
                     // 양보 중이면 후보마다 번역하지 않는다 — 루프가 끝난 뒤 최종 채택본에 대해
                     // 한 번만, 그것도 서버를 먼저 기다려 보고 번역한다.
                     if (!yielding && !TargetIsChinese) await TranslateAsync(lyrics, cts.Token);
@@ -568,6 +579,7 @@ public sealed class LyricsCoordinator : IDisposable
         _searchCts = cts;
 
         var selectedTrack = CurrentTrack;
+        lyrics.Metadata.IsManualSelection = MatchPolicy is not null;
         Unsuppress(selectedTrack); // 사용자가 직접 고른 가사이므로 억제 해제
         if (selectedTrack is { } picked && InstrumentalTrackKeys.Contains(LyricsCacheStore.MakeKey(picked.Title, picked.Artist)))
         {
@@ -583,7 +595,7 @@ public sealed class LyricsCoordinator : IDisposable
         if (selectedTrack is { } track && !cts.IsCancellationRequested && ReferenceEquals(CurrentLyrics, lyrics))
         {
             Cache?.Set(track.Title, track.Artist, lyrics);
-            _ = RemoteCache?.SetAsync(track.Title, track.Artist, lyrics); // 수동 선택본도 공유
+            ShareIfMatched(track, lyrics);
         }
     }
 
@@ -717,8 +729,55 @@ public sealed class LyricsCoordinator : IDisposable
     /// </summary>
     private bool HasTargetTranslation(Lyrics lyrics) => TranslationCoverage.IsTranslated(lyrics, TargetLangLower);
 
-    private double CandidateScore(Lyrics lyrics, TrackInfo track)
+    private void ShareIfMatched(TrackInfo track, Lyrics lyrics)
     {
+        if (RemoteCache is not { } remote) return;
+        // An explicit choice can override an identity mismatch on this device only.
+        if (lyrics.Metadata.IsManualSelection && MatchScore(track, lyrics, "manual") is null) return;
+        _ = remote.SetAsync(track.Title, track.Artist, lyrics);
+    }
+
+    private bool CanUseLocal(TrackInfo track, Lyrics lyrics)
+    {
+        if (lyrics.Metadata.IsManualSelection) return true;
+        if (IsVocalForInstrumental(track, lyrics)) return false;
+        return MatchPolicy is null || !LyricsMatchPolicy.AppliesTo(track.Title, track.Artist, lyrics)
+            || MatchScore(track, lyrics, "local") is not null;
+    }
+
+    // Spotify can supply a duration or album after the first track notification.
+    // Revisit a rejected or invalidated recording, without restarting a valid match.
+    private bool NeedsRematch(TrackInfo track)
+    {
+        if (MatchPolicy is null || _matchedTrack is not { } previous ||
+            !LyricsMatchPolicy.AppliesTo(track.Title, track.Artist)) return false;
+        bool albumChanged = track.Album.Length > 0 && track.Album != previous.Album;
+        bool durationChanged = track.Duration is { TotalSeconds: > 0 } now &&
+            (previous.Duration is not { } old || Math.Abs((now - old).TotalSeconds) >= 10);
+        if (!albumChanged && !durationChanged) return false;
+        if (CurrentLyrics is { } current)
+        {
+            if (!CanUseLocal(track, current)) return true;
+            _matchedTrack = track;
+            return false;
+        }
+        return CurrentStatus?.Kind is LyricsStatusKind.Searching or LyricsStatusKind.NotFound;
+    }
+
+    private double? MatchScore(TrackInfo track, Lyrics lyrics, string source)
+    {
+        if (MatchPolicy is { } policy)
+        {
+            var match = policy.Evaluate(lyrics, track.Title, track.Artist, track.Duration?.TotalSeconds, track.Album);
+            if (match.Issue != MatchIssue.None)
+            {
+                Log?.Invoke($"[match] skipped {source}/{lyrics.Metadata.ServiceName}: {match.Issue}");
+                return null;
+            }
+            if (match.Normalized) return match.Score;
+        }
+        else if (lyrics.ConflictsWithTrack(track.Title, track.Artist, track.Duration?.TotalSeconds)) return null;
+
         var quality = lyrics.Quality();
         // Translation bonuses must not outrank a matching recording by themselves.
         if (track.Duration is { TotalSeconds: > 0 } duration && lyrics.Length is > 0 and double length
@@ -758,7 +817,7 @@ public sealed class LyricsCoordinator : IDisposable
             // 언어 목록(langs)이 아니라 실제 채워진 정도로 본다 — 방금 올린 "한 줄만 번역된" 판을
             // 서버 번역으로 착각해 기다림을 끝내면 안 된다.
             if (result.Lyrics is not { } shared || !HasTargetTranslation(shared)
-                || shared.ConflictsWithTrack(track.Title, track.Artist, track.Duration?.TotalSeconds)) continue;
+                || MatchScore(_matchedTrack ?? track, shared, "translation") is null) continue;
 
             CurrentLyrics = shared;
             _lastLineIndex = int.MinValue; // 번역이 붙은 줄로 다시 발행
@@ -804,7 +863,7 @@ public sealed class LyricsCoordinator : IDisposable
         try
         {
             Cache?.Set(track.Title, track.Artist, lyrics);
-            _ = RemoteCache?.SetAsync(track.Title, track.Artist, lyrics);
+            ShareIfMatched(track, lyrics);
             Log?.Invoke($"[translate] 보충 번역 반영: {track}");
         }
         catch (Exception e)

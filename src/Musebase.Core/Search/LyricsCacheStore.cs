@@ -9,6 +9,8 @@ namespace Musebase.Core.Search;
 /// </summary>
 public sealed class LyricsCacheStore : IDisposable
 {
+    // Store provenance locally, without changing the LRC, remote service names or the legacy schema.
+    private const string ManualPrefix = "manual:";
     private readonly SqliteConnection _connection;
     private readonly object _lock = new();
 
@@ -47,7 +49,9 @@ public sealed class LyricsCacheStore : IDisposable
 
             var lyrics = Lyrics.Parse(reader.GetString(0));
             if (lyrics is null) return null;
-            lyrics.Metadata.ServiceName = reader.IsDBNull(1) ? "Cache" : reader.GetString(1);
+            var service = reader.IsDBNull(1) ? "Cache" : reader.GetString(1);
+            lyrics.Metadata.IsManualSelection = service.StartsWith(ManualPrefix, StringComparison.Ordinal);
+            lyrics.Metadata.ServiceName = lyrics.Metadata.IsManualSelection ? service[ManualPrefix.Length..] : service;
             return lyrics;
         }
     }
@@ -64,7 +68,9 @@ public sealed class LyricsCacheStore : IDisposable
                 """;
             cmd.Parameters.AddWithValue("$k", MakeKey(title, artist));
             cmd.Parameters.AddWithValue("$l", lyrics.ToString());
-            cmd.Parameters.AddWithValue("$s", (object?)lyrics.Metadata.ServiceName ?? DBNull.Value);
+            var service = lyrics.Metadata.ServiceName;
+            if (lyrics.Metadata.IsManualSelection) service = ManualPrefix + (service ?? "Cache");
+            cmd.Parameters.AddWithValue("$s", (object?)service ?? DBNull.Value);
             cmd.ExecuteNonQuery();
         }
     }

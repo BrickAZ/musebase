@@ -12,6 +12,7 @@ namespace Musebase.Core.Search;
 public sealed class LyricsSearchService
 {
     private readonly IReadOnlyList<ILyricsProvider> _providers;
+    public LyricsMatchPolicy? MatchPolicy { get; set; }
 
     public LyricsSearchService(params ILyricsProvider[] providers)
     {
@@ -34,6 +35,8 @@ public sealed class LyricsSearchService
         var requests = new List<LyricsSearchRequest> { request };
         foreach (var variant in SearchTermCleaner.Variants(request.Term))
             requests.Add(request with { Term = variant });
+        if (MatchPolicy?.Alternate(request.Term) is { } alternate && !requests.Any(r => r.Term == alternate))
+            requests.Add(request with { Term = alternate });
 
         var channel = Channel.CreateUnbounded<Lyrics>();
         var seen = new HashSet<string>();
@@ -82,7 +85,7 @@ public sealed class LyricsSearchService
     }
 
     /// <summary>중복 판정 키: 같은 제공자의 같은 곡(토큰)이면 동일. 토큰이 없으면 제목+첫 줄로 대체.</summary>
-    private static string DedupKey(Lyrics lyrics)
+    private string DedupKey(Lyrics lyrics)
     {
         var service = lyrics.Metadata.ServiceName ?? "?";
         if (!string.IsNullOrEmpty(lyrics.Metadata.ServiceToken))
@@ -90,7 +93,10 @@ public sealed class LyricsSearchService
 
         var title = lyrics.IdTags.GetValueOrDefault(Lyrics.TagTitle) ?? "";
         var first = lyrics.Lines.Count > 0 ? lyrics.Lines[0].Content : "";
-        return $"{service}|{title}|{first}";
+        if (MatchPolicy is null) return $"{service}|{title}|{first}";
+        var artist = lyrics.IdTags.GetValueOrDefault(Lyrics.TagArtist);
+        var album = lyrics.IdTags.GetValueOrDefault(Lyrics.TagAlbum);
+        return $"{service}|{title}|{artist}|{album}|{lyrics.Length}|{first}";
     }
 
     /// <summary>전체 결과를 모아 품질 내림차순으로 반환</summary>

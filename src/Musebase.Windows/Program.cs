@@ -147,6 +147,25 @@ internal static class Program
                 telemetry: telemetry, // 엔진 계측(lyrics_search/translation/wrong_lyrics/…) 활성화
                 onTranslationFailure: OnTranslationFailure); // 번역 실패 로깅·힌트
 
+#if MUSEBASE_PREVIEW
+            var matcher = new Musebase.Core.Search.LyricsMatchPolicy(OpenCcSimplifier.Convert);
+            var aliasesPath = Path.Combine(AppProfile.DataDirectory, "ArtistAliases.json");
+            try
+            {
+                if (File.Exists(aliasesPath))
+                {
+                    var aliases = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(aliasesPath));
+                    foreach (var (alias, name) in aliases ?? [])
+                        if (!string.IsNullOrWhiteSpace(name)) matcher.AddArtistAlias(alias, name);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                Log.Write($"[match] ArtistAliases.json: {e.GetType().Name}");
+            }
+            coordinator.MatchPolicy = matcher;
+#endif
+
             // "틀린 가사" 억제 목록을 설정에서 복원하고 변경 시 영속화
             foreach (var key in settings.SuppressedTracks) coordinator.SuppressedTrackKeys.Add(key);
             coordinator.SuppressedTracksChanged += () =>
@@ -869,7 +888,7 @@ internal static class Program
         LyricsStatusKind.Cache => Loc.T("status.short.cache", ("service", s.Service ?? "")),
         LyricsStatusKind.Searching => Loc.T("status.short.searching"),
         LyricsStatusKind.Found => Loc.T("status.short.found", ("service", s.Service ?? ""), ("quality", (s.Quality ?? 0).ToString("0.00"))),
-        LyricsStatusKind.NotFound => Loc.T("status.short.notFound"),
+        LyricsStatusKind.NotFound => Loc.T(AppProfile.IsPreview ? "search.noReliableMatch" : "status.short.notFound"),
         LyricsStatusKind.Wrong => Loc.T("status.short.wrong"),
         LyricsStatusKind.Manual => Loc.T("status.short.manual", ("service", s.Service ?? "")),
         LyricsStatusKind.Edited => Loc.T("status.short.edited"),

@@ -194,6 +194,9 @@ public sealed class LyricsMetadata
     /// <summary>제공자 식별자 (예: "LRCLIB", "NetEase")</summary>
     public string? ServiceName { get; set; }
 
+    /// <summary>Local manual choice, never taken from lyrics provided by a server.</summary>
+    public bool IsManualSelection { get; set; }
+
     /// <summary>제공자 내부 곡 식별 토큰 (재취득/캐시 키용)</summary>
     public string? ServiceToken { get; set; }
 

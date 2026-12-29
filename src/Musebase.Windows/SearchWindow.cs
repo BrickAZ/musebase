@@ -26,6 +26,7 @@ public sealed class SearchWindow : Window
     private readonly TextBlock _statusText;
     private CancellationTokenSource? _cts;
     private string? _resultTrackKey;
+    private string _resultStatus = "";
 
     private string? CurrentTrackKey => _coordinator.CurrentTrack is { } track
         ? LyricsCacheStore.MakeKey(track.Title, track.Artist) : null;
@@ -64,7 +65,12 @@ public sealed class SearchWindow : Window
         grid.Columns.Add(new GridViewColumn { Header = Loc.T("search.col.quality"), Width = 55, DisplayMemberBinding = new System.Windows.Data.Binding("Quality") });
 
         _resultList = new ListView { View = grid };
-        _resultList.MouseDoubleClick += async (_, _) => await ApplySelectedAsync();
+        _resultList.MouseDoubleClick += async (_, _) =>
+        {
+            // A conflicting row needs an explicit click on the override button.
+            if (_resultList.SelectedItem is ResultRow row && IssueForCurrentTrack(row.Lyrics) == MatchIssue.None)
+                await ApplySelectedAsync();
+        };
         _resultList.SelectionChanged += (_, _) =>
         {
             _applyButton!.IsEnabled = _resultList.SelectedItem is not null;
@@ -143,19 +149,25 @@ public sealed class SearchWindow : Window
         {
             var request = LyricsSearchRequest.ByInfo(
                 title, artist, _coordinator.CurrentTrack?.Duration?.TotalSeconds ?? 0, limit: 6);
-            var service = new LyricsSearchService();
+            var policy = _coordinator.MatchPolicy;
+            var service = new LyricsSearchService { MatchPolicy = policy };
             var results = await service.SearchAllAsync(request, cts.Token);
             if (cts.IsCancellationRequested) return;
 
-            _resultList.ItemsSource = results.Select(l => new ResultRow(
-                l,
-                l.Metadata.ServiceName ?? "?",
-                l.IdTags.GetValueOrDefault(Lyrics.TagTitle) ?? "?",
-                l.IdTags.GetValueOrDefault(Lyrics.TagArtist) ?? "?",
-                l.Lines.Count,
-                l.HasTranslation() ? "O" : "-",
-                l.Quality().ToString("0.00"))).ToList();
-            _statusText.Text = results.Count == 0
+            var track = _coordinator.CurrentTrack;
+            var album = track?.Title == title && track.Artist == artist ? track.Album : null;
+            var ranked = results.Select(l => (Lyrics: l, Match: policy?.Evaluate(
+                l, title, artist, request.Duration, album) ?? new LyricsMatch(l.Quality())));
+            _resultList.ItemsSource = ranked.OrderByDescending(r => r.Match.Score).Select(r =>
+            {
+                var l = r.Lyrics;
+                return new ResultRow(l, l.Metadata.ServiceName ?? "?",
+                    l.IdTags.GetValueOrDefault(Lyrics.TagTitle) ?? "?",
+                    l.IdTags.GetValueOrDefault(Lyrics.TagArtist) ?? "?",
+                    l.Lines.Count, l.HasTranslation() ? "O" : "-",
+                    r.Match.Issue == MatchIssue.None ? r.Match.Score.ToString("0.00") : "⚠");
+            }).ToList();
+            _resultStatus = _statusText.Text = results.Count == 0
                 ? Loc.T("search.status.none")
                 : Loc.T("search.status.count", ("count", results.Count));
 
@@ -176,12 +188,24 @@ public sealed class SearchWindow : Window
         }
     }
 
+    private MatchIssue IssueForCurrentTrack(Lyrics lyrics) =>
+        _coordinator.MatchPolicy is { } policy && _coordinator.CurrentTrack is { } track
+            ? policy.Evaluate(lyrics, track.Title, track.Artist, track.Duration?.TotalSeconds, track.Album).Issue
+            : MatchIssue.None;
+
     internal void UpdatePreview()
     {
         if (_resultList.SelectedItem is not ResultRow row)
         {
             _preview.Text = "";
             return;
+        }
+
+        if (_coordinator.MatchPolicy is not null)
+        {
+            var issue = IssueForCurrentTrack(row.Lyrics);
+            _statusText.Text = issue == MatchIssue.None ? _resultStatus : Loc.T($"search.mismatch.{issue}");
+            _applyButton.Content = Loc.T(issue == MatchIssue.None ? "search.apply" : "search.applyAnyway");
         }
 
         // Classify the selected candidate, never the lyrics currently playing.
