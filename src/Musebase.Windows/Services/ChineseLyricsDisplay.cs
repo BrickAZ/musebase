@@ -7,8 +7,6 @@ namespace Musebase.Windows.Services;
 
 internal sealed class ChineseLyricsDisplay
 {
-    private const uint SimplifiedChineseMapping = 0x02000000;
-
     private Lyrics? _lyrics;
     private bool _isChineseOriginalCandidate;
     private bool _isChineseProviderTranslationCandidate;
@@ -69,6 +67,12 @@ internal sealed class ChineseLyricsDisplay
         return false;
     }
 
+#if MUSEBASE_PREVIEW
+    private static string? Simplify(string? text) =>
+        string.IsNullOrEmpty(text) ? text : OpenCcSimplifier.Convert(text);
+#else
+    private const uint SimplifiedChineseMapping = 0x02000000;
+
     private static string? Simplify(string? text)
     {
         if (string.IsNullOrEmpty(text)) return text;
@@ -83,4 +87,5 @@ internal sealed class ChineseLyricsDisplay
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int LCMapStringEx(string localeName, uint mapFlags, string source, int sourceLength,
         [Out] char[] destination, int destinationLength, IntPtr versionInformation, IntPtr reserved, IntPtr sortHandle);
+#endif
 }

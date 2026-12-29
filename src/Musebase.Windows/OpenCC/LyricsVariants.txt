@@ -1,0 +1,34 @@
+# Display-only variants after OpenCC t2s. Keep simplified input such as 什么 unchanged.
+妳	你
+甚么	什么
+假藉	假借
+浮沈	浮沉
+彷佛	仿佛
+祇有	只有
+祇是	只是
+祇要	只要
+祇能	只能
+祇须	只须
+祇剩	只剩
+祇因	只因
+# Taiwan aspect marker. Protect words that use 著 in simplified Chinese too.
+著	着
+合著	合著
+名著	名著
+原著	原著
+巨著	巨著
+专著	专著
+论著	论著
+编著	编著
+译著	译著
+土著	土著
+卓著	卓著
+昭著	昭著
+显著	显著
+著作	著作
+著名	著名
+著书	著书
+著称	著称
+著者	著者
+著述	著述
+著录	著录

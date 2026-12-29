@@ -23,6 +23,14 @@
     <DefineConstants>$(DefineConstants);MUSEBASE_PREVIEW</DefineConstants>
   </PropertyGroup>
 
+  <ItemGroup Condition="'$(MusebasePreview)' == 'true'">
+    <EmbeddedResource Include="OpenCC\*.txt" LogicalName="OpenCC.%(Filename)%(Extension)" />
+    <None Update="OpenCC\LICENSE;OpenCC\README.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MusebasePreview)' != 'true'">
+    <Compile Remove="Services\OpenCcSimplifier.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="H.NotifyIcon.Wpf" Version="2.1.4" />
     <PackageReference Include="MessageFormat" Version="8.0.0" />

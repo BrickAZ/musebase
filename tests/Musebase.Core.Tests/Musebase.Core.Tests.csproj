@@ -26,4 +26,14 @@
     <Compile Include="..\..\src\Musebase.Windows\Services\PlaybackTimeline.cs" Link="Windows\PlaybackTimeline.cs" />
   </ItemGroup>
 
+  <!-- Exercise the preview display path in CI without opening WPF windows. -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);MUSEBASE_PREVIEW</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\Musebase.Windows\Services\ChineseLyricsDisplay.cs" Link="Windows\ChineseLyricsDisplay.cs" />
+    <Compile Include="..\..\src\Musebase.Windows\Services\OpenCcSimplifier.cs" Link="Windows\OpenCcSimplifier.cs" />
+    <EmbeddedResource Include="..\..\src\Musebase.Windows\OpenCC\*.txt" LogicalName="OpenCC.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>
