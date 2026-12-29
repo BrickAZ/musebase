@@ -38,7 +38,7 @@ public sealed class SearchWindow : Window
         _coordinator = coordinator;
         _settings = settings;
 
-        Title = Loc.T("search.title");
+        Title = AppProfile.Label(Loc.T("search.title"));
         Width = 900;
         Height = 520;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;

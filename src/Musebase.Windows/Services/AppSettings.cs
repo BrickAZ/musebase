@@ -117,7 +117,7 @@ public sealed class AppSettings
     public bool BrowserDisplayEnabled { get; set; }
 
     /// <summary>브라우저 디스플레이 리슨 포트(기본 5123).</summary>
-    public int BrowserDisplayPort { get; set; } = 5123;
+    public int BrowserDisplayPort { get; set; } = AppProfile.IsPreview ? 5124 : 5123;
 
     /// <summary>true면 0.0.0.0에 바인딩해 같은 LAN의 다른 기기(태블릿/TV)에서 접속 가능. 기본 localhost 전용.</summary>
     public bool BrowserDisplayLan { get; set; }
@@ -316,8 +316,7 @@ public sealed class AppSettings
         };
     }
 
-    private static readonly string SettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Musebase", "settings.json");
+    private static readonly string SettingsPath = Path.Combine(AppProfile.DataDirectory, "settings.json");
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

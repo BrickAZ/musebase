@@ -1,6 +1,10 @@
 # 멀티사이즈 app.ico 생성 (16/24/32/48/64/128/256, PNG 압축 엔트리)
 # 디자인: 녹색 원 + 흰색 "M" (트레이 런타임 아이콘과 동일)
+param([switch]$Preview)
 Add-Type -AssemblyName System.Drawing
+
+$color = if ($Preview) { [System.Drawing.Color]::FromArgb(0x25, 0x63, 0xEB) }
+         else { [System.Drawing.Color]::FromArgb(0x1D, 0xB9, 0x54) }
 
 $sizes = 16, 24, 32, 48, 64, 128, 256
 $pngs = @()
@@ -13,7 +17,7 @@ foreach ($size in $sizes) {
     $g.Clear([System.Drawing.Color]::Transparent)
 
     $pad = [Math]::Max(1, $size * 0.04)
-    $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(0x1D, 0xB9, 0x54))
+    $brush = [System.Drawing.SolidBrush]::new($color)
     $g.FillEllipse($brush, $pad, $pad, $size - 2 * $pad, $size - 2 * $pad)
 
     $fontSize = [single]($size * 0.55)
@@ -32,7 +36,8 @@ foreach ($size in $sizes) {
 }
 
 # ICO 컨테이너 조립
-$outPath = Join-Path $PSScriptRoot "..\src\Musebase.Windows\assets\app.ico"
+$fileName = if ($Preview) { 'preview.ico' } else { 'app.ico' }
+$outPath = Join-Path $PSScriptRoot "..\src\Musebase.Windows\assets\$fileName"
 New-Item -ItemType Directory -Force (Split-Path $outPath) | Out-Null
 $stream = [System.IO.File]::Create($outPath)
 $writer = New-Object System.IO.BinaryWriter($stream)

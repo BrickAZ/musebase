@@ -69,8 +69,7 @@ public sealed class TelemetryClient : ITelemetry, IDisposable
         _settings = settings;
         _log = log;
         _appSessionProps = appSessionProps;
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Musebase");
+        var dir = AppProfile.DataDirectory;
         _queuePath = Path.Combine(dir, "telemetry-queue.jsonl");
         _statePath = Path.Combine(dir, "telemetry-state.json");
     }

@@ -146,6 +146,7 @@
   "about.link.home": "项目主页",
   "about.link.license": "许可证（MPL-2.0）",
   "about.checkUpdates": "检查更新",
+  "preview.label": "测试版",
   "mini.title": "Musebase",
   "mini.status.idle": "Musebase 正在运行。",
   "mini.showOverlay": "显示桌面歌词",

@@ -27,8 +27,8 @@ public static class TaskbarCommands
     public const string Settings = "settings";
     public const string Exit = "exit";
 
-    private const string PipeName = "Musebase.Commands.v1";
-    private const string MutexName = @"Local\Musebase.SingleInstance.v1";
+    private const string PipeName = AppProfile.Id + ".Commands.v1";
+    private const string MutexName = @"Local\" + AppProfile.Id + ".SingleInstance.v1";
 
     private static Mutex? _instanceLock;
 

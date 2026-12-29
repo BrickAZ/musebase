@@ -17,16 +17,20 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        // Velopack: 설치/업데이트/제거 훅 처리. 반드시 다른 앱 로직보다 먼저 실행해야 한다.
-        VelopackApp.Build().Run();
+        if (!AppProfile.IsPreview)
+        {
+            // Velopack: 설치/업데이트/제거 훅 처리. 반드시 다른 앱 로직보다 먼저 실행해야 한다.
+            VelopackApp.Build().Run();
 
-        // 개명(LyricsX→Musebase) 데이터 이전 — 설정/캐시/로그를 읽기 전에 수행해야 한다.
-        MigrateLegacyAppData();
+            // 개명(LyricsX→Musebase) 데이터 이전 — 설정/캐시/로그를 읽기 전에 수행해야 한다.
+            MigrateLegacyAppData();
+        }
 
         // 작업표시줄 우클릭(점프 목록)은 **새 프로세스**를 인자와 함께 띄운다. 이미 돌고 있으면
         // 그 명령만 넘기고 이 프로세스는 끝낸다 — 그러지 않으면 앱이 두 개가 된다.
-        var command = TaskbarCommands.ParseCommand(args);
+        var command = TaskbarCommands.ParseCommand(args) ?? (AppProfile.IsPreview ? TaskbarCommands.Panel : null);
         if (!TaskbarCommands.ClaimInstance(command)) return;
+        Directory.CreateDirectory(AppProfile.DataDirectory);
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Startup += async (_, _) =>
@@ -65,9 +69,7 @@ internal static class Program
             // 재생 소스 앱 통계는 코디네이터(엔진 계측)가 발화하고, 클라이언트가 appId별 하루 1회로 디바운스한다.
 
             // 번역: SQLite 라인 캐시 + 레지스트리에서 선택된 엔진(키 없으면 무키 무료로 폴백)
-            var cacheDb = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Musebase", "translations.db");
+            var cacheDb = Path.Combine(AppProfile.DataDirectory, "translations.db");
             var translationCache = new Musebase.Core.Translation.SqliteTranslationCache(cacheDb);
 
             // 설정 → 플랫폼 무관 엔진 구성(소스/엔진/키/캐시). 저장 시 최신값으로 다시 읽는다.
@@ -134,7 +136,7 @@ internal static class Program
                 var hint = LocalizeFailureHint(f.Kind);
                 app.Dispatcher.BeginInvoke(() =>
                 {
-                    if (tray is { } t) t.ToolTipText = Loc.T("tray.tooltip.status", ("status", hint));
+                    if (tray is { } t) t.ToolTipText = AppProfile.Label(Loc.T("tray.tooltip.status", ("status", hint)));
                     miniWindow?.SetStatus(hint);
                 });
             }
@@ -518,7 +520,7 @@ internal static class Program
                     LyricsEngineFactory.ApplyServer(coordinator, CurrentConfig(), Log.Write);
                     PublishBrowserDisplay(coordinator.CurrentState);
                 },
-                onCheckUpdates: () => _ = RunUpdateCheckAsync(userInitiated: true));
+                onCheckUpdates: AppProfile.IsPreview ? null : () => _ = RunUpdateCheckAsync(userInitiated: true));
                 settingsWindow.Show();
             }
             settingsItem.Click += (_, _) => OpenSettings();
@@ -601,7 +603,7 @@ internal static class Program
 
                     // URL 노출: 트레이 툴팁·미니창 상태 + (사용자 조작 시) 안내 다이얼로그.
                     var statusText = Loc.T("browserDisplay.status.on", ("url", url));
-                    if (tray is { } t) t.ToolTipText = Loc.T("tray.tooltip.status", ("status", statusText));
+                    if (tray is { } t) t.ToolTipText = AppProfile.Label(Loc.T("tray.tooltip.status", ("status", statusText)));
                     miniWindow?.SetStatus(statusText);
                     if (userInitiated)
                         MessageBox.Show(
@@ -711,8 +713,11 @@ internal static class Program
             menu.Items.Add(offsetMinus);
             menu.Items.Add(offsetReset);
             menu.Items.Add(new Separator());
-            menu.Items.Add(startupToggle);
-            menu.Items.Add(updateItem);
+            if (!AppProfile.IsPreview)
+            {
+                menu.Items.Add(startupToggle);
+                menu.Items.Add(updateItem);
+            }
             menu.Items.Add(openMiniItem);
             menu.Items.Add(settingsItem);
             menu.Items.Add(exitItem);
@@ -721,9 +726,10 @@ internal static class Program
             tray = new TaskbarIcon
             {
                 Icon = appIcon,
-                ToolTipText = Loc.T("tray.tooltip.version", ("version", updater.CurrentVersion.ToString())),
+                ToolTipText = AppProfile.Label(Loc.T("tray.tooltip.version", ("version", updater.CurrentVersion.ToString()))),
                 ContextMenu = menu,
             };
+            if (AppProfile.IsPreview) tray.CustomName = AppProfile.Id;
             // H.NotifyIcon 2.x는 명시적 생성이 필요할 수 있다 (없으면 아이콘 미표시)
             try
             {
@@ -934,7 +940,7 @@ internal static class Program
                 if (status is { Kind: LyricsStatusKind.NoTrack } && FixedSourceMissing() is { } notice)
                 {
                     trackItem.Header = MenuText(notice);
-                    if (tray is { } tt) tt.ToolTipText = Loc.T("tray.tooltip.status", ("status", notice));
+                    if (tray is { } tt) tt.ToolTipText = AppProfile.Label(Loc.T("tray.tooltip.status", ("status", notice)));
                     WidgetStatus(notice);
                     return;
                 }
@@ -942,7 +948,7 @@ internal static class Program
                 var suffix = TranslationSuffix(coordinator.CurrentTranslationStatus);
                 var text = (status is { } cs ? LocalizeStatus(cs) : "") + suffix;
                 trackItem.Header = MenuText(text);
-                if (tray is { } t) t.ToolTipText = Loc.T("tray.tooltip.status", ("status", text));
+                if (tray is { } t) t.ToolTipText = AppProfile.Label(Loc.T("tray.tooltip.status", ("status", text)));
                 // 제어판은 곡명·아티스트를 이미 위에 그리므로 짧은 쪽을 준다.
                 WidgetStatus((status is { } s2 ? LocalizeStatusShort(s2) : "") + suffix);
             }
@@ -1051,7 +1057,7 @@ internal static class Program
                 if (coordinator.CurrentTrack is null)
                 {
                     trackItem.Header = MenuText(Loc.T("status.noTrack"));
-                    if (tray is { } t) t.ToolTipText = Loc.T("tray.tooltip.version", ("version", updater.CurrentVersion.ToString()));
+                    if (tray is { } t) t.ToolTipText = AppProfile.Label(Loc.T("tray.tooltip.version", ("version", updater.CurrentVersion.ToString())));
                 }
                 // 미니창의 곡/상태 텍스트도 새 언어로 다시 현지화(버튼 라벨은 MiniWindow가 자체 처리).
                 RefreshWidget();
@@ -1059,7 +1065,7 @@ internal static class Program
             Loc.CultureChanged += ApplyMenuText;
 
             coordinator.Start(); // 배선 완료 후 시작 (캐시/번역/상태 이벤트 유효)
-            Log.Write("=== Musebase 시작 ===");
+            Log.Write($"=== {AppProfile.Id} 시작 ===");
 
             // 브라우저 디스플레이 자동 시작(설정 켜짐 시). 실패해도 앱 다른 기능엔 영향 없음.
             if (settings.BrowserDisplayEnabled)
@@ -1070,7 +1076,7 @@ internal static class Program
                 new TelemetryConsentWindow(settings).Show();
 
             // 시작 시 백그라운드 업데이트 확인(비침습: 발견 시 트레이 메뉴 라벨만 갱신)
-            _ = RunUpdateCheckAsync(userInitiated: false);
+            if (!AppProfile.IsPreview) _ = RunUpdateCheckAsync(userInitiated: false);
         };
         app.Run();
     }
@@ -1136,7 +1142,9 @@ internal static class Program
         using var g = System.Drawing.Graphics.FromImage(bmp);
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         g.Clear(System.Drawing.Color.Transparent);
-        using var brush = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0x1D, 0xB9, 0x54));
+        using var brush = new System.Drawing.SolidBrush(AppProfile.IsPreview
+            ? System.Drawing.Color.FromArgb(0x25, 0x63, 0xEB)
+            : System.Drawing.Color.FromArgb(0x1D, 0xB9, 0x54));
         g.FillEllipse(brush, 1, 1, 30, 30);
         using var font = new System.Drawing.Font("Segoe UI", 17, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Pixel);
         using var format = new System.Drawing.StringFormat
@@ -1157,7 +1165,7 @@ internal static class Log
 
     private static string InitPath()
     {
-        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Musebase");
+        var dir = AppProfile.DataDirectory;
         Directory.CreateDirectory(dir);
         return Path.Combine(dir, "app.log");
     }

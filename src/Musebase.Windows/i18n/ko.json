@@ -146,6 +146,7 @@
   "about.link.home": "홈페이지",
   "about.link.license": "라이선스 (MPL-2.0)",
   "about.checkUpdates": "업데이트 확인",
+  "preview.label": "테스트 버전",
   "mini.title": "Musebase",
   "mini.status.idle": "Musebase 실행 중",
   "mini.showOverlay": "오버레이 표시",

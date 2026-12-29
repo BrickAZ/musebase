@@ -132,6 +132,7 @@ public sealed class MiniWindow : Window
 
     /// <summary>평상시 층 우상단의 좋아요 표시(누르는 것이 아니라 보는 것).</summary>
     private readonly TextBlock _restLove;
+    private readonly TextBlock? _previewBadge;
 
     private bool _closingToExit;   // "종료" 경로에서만 실제 닫힘 허용
     private SongExtras? _extras;
@@ -160,7 +161,7 @@ public sealed class MiniWindow : Window
         _a = actions;
         _settings = settings;
 
-        Title = Loc.T("mini.title");
+        Title = AppProfile.Label(Loc.T("mini.title"));
 
         // **제목 표시줄을 없앤다.** 두 가지를 한 번에 푼다 — ① 커버가 창 끝까지 닿아 타이틀바가
         // 커버를 가리지 않고, ② 창 크기와 내용 크기가 같아져 정사각이 정말 정사각이 된다.
@@ -279,6 +280,21 @@ public sealed class MiniWindow : Window
         _rest = new Grid();
         _rest.Children.Add(_restPlate);
         _rest.Children.Add(_restLove);
+        if (AppProfile.IsPreview)
+        {
+            _previewBadge = new TextBlock { Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 12 };
+            _rest.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(0x25, 0x63, 0xEB)),
+                CornerRadius = new CornerRadius(6),
+                Margin = new Thickness(12),
+                Padding = new Thickness(8, 3, 8, 3),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                IsHitTestVisible = false,
+                Child = _previewBadge,
+            });
+        }
 
         // ---- 3) 호버 층: 모든 컨트롤 ----
         _title = new TextBlock
@@ -1446,7 +1462,8 @@ public sealed class MiniWindow : Window
 
     private void ApplyText()
     {
-        Title = Loc.T("mini.title");
+        if (_previewBadge is not null) _previewBadge.Text = Loc.T("preview.label");
+        Title = AppProfile.Label(Loc.T("mini.title"));
         SyncOverlayVisible(_a.IsOverlayVisible());
         // 아이콘 버튼은 글자가 아니라 툴팁이 설명을 담는다 — 언어를 바꾸면 툴팁이 따라간다.
         _settingsButton.ToolTip = Loc.T("mini.settings");

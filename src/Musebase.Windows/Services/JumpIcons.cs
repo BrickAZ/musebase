@@ -22,9 +22,7 @@ public static class JumpIcons
     {
         try
         {
-            var dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Musebase", "jumpicons");
+            var dir = Path.Combine(AppProfile.DataDirectory, "jumpicons");
             Directory.CreateDirectory(dir);
 
             var path = Path.Combine(dir, name + ".ico");

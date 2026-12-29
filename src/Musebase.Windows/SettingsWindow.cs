@@ -152,7 +152,7 @@ public sealed class SettingsWindow : Window
         _rebuilding = true;
         try
         {
-            Title = Loc.T("settings.title");
+            Title = AppProfile.Label(Loc.T("settings.title"));
             var settings = _settings;
 
             // ================= 탭 패널 =================
@@ -856,7 +856,7 @@ public sealed class SettingsWindow : Window
 
         about.Children.Add(new TextBlock
         {
-            Text = Loc.T("about.appName"),
+            Text = AppProfile.Label(Loc.T("about.appName")),
             FontWeight = FontWeights.SemiBold,
             FontSize = 16,
             TextWrapping = TextWrapping.Wrap,

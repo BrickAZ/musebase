@@ -15,6 +15,14 @@
     <Version>0.23.1</Version>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(MusebasePreview)' == 'true'">
+    <AssemblyName>Musebase.Preview</AssemblyName>
+    <Product>Musebase Preview</Product>
+    <ApplicationIcon>assets\preview.ico</ApplicationIcon>
+    <InformationalVersion>$(Version)-preview</InformationalVersion>
+    <DefineConstants>$(DefineConstants);MUSEBASE_PREVIEW</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="H.NotifyIcon.Wpf" Version="2.1.4" />
     <PackageReference Include="MessageFormat" Version="8.0.0" />

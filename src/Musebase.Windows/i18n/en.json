@@ -146,6 +146,7 @@
   "about.link.home": "Homepage",
   "about.link.license": "License (MPL-2.0)",
   "about.checkUpdates": "Check for updates",
+  "preview.label": "Preview",
   "mini.title": "Musebase",
   "mini.status.idle": "Musebase is running.",
   "mini.showOverlay": "Show overlay",

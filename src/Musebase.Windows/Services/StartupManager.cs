@@ -14,12 +14,14 @@ public static class StartupManager
 
     public static bool IsEnabled()
     {
+        if (AppProfile.IsPreview) return false;
         using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath);
         return key?.GetValue(ValueName) is string;
     }
 
     public static void SetEnabled(bool enabled)
     {
+        if (AppProfile.IsPreview) return;
         using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath);
         key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
         if (enabled)
