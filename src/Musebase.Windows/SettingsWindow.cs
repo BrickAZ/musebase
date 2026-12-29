@@ -56,12 +56,14 @@ public sealed class SettingsWindow : Window
     /// "지금 열려 있는 세션 + 이미 고른 앱 + 이 중 현재 보이는 것"으로 만든다 —
     /// 실행 중이 아닌 앱의 id는 SMTC가 알려 주지 않기 때문이다.
     /// </summary>
+    private const string GrooveAppId = "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic";
+
     private static readonly (string Id, string Label)[] KnownMusicApps =
     {
         ("Spotify.exe", "Spotify"),
         ("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", "Apple Music"),
         ("iTunes.exe", "iTunes"),
-        ("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "미디어 플레이어(그루브)"),
+        (GrooveAppId, "Groove"),
         ("MusicBee.exe", "MusicBee"),
         ("foobar2000.exe", "foobar2000"),
         ("AIMP.exe", "AIMP"),
@@ -93,7 +95,8 @@ public sealed class SettingsWindow : Window
 
             // 알려진 앱은 설치·실행 여부와 무관하게 나열되므로, 지금 실제로 감지되는지 표시한다 —
             // 이게 없으면 "설정엔 있는데 왜 인식이 안 되지"로 헤매게 된다(MusicBee 사례).
-            var name = known.Label is { Length: > 0 } ? $"{known.Label} ({id})" : id;
+            var label = known.Id == GrooveAppId ? Loc.T("settings.preferredSources.groove") : known.Label;
+            var name = label is { Length: > 0 } ? $"{label} ({id})" : id;
             var mark = available.Contains(id, StringComparer.OrdinalIgnoreCase)
                 ? Loc.T("settings.preferredSources.detected")
                 : Loc.T("settings.preferredSources.notDetected");
@@ -251,7 +254,8 @@ public sealed class SettingsWindow : Window
             // ---- [번역] 탭 ----
             // 엔진 선택 → (엔진이 쓰는) API 키 → (LibreTranslate) 엔드포인트 → 대상 언어 순으로 배치.
             var engineChoices = new List<EngineChoice> { new("none", Loc.T("settings.translation.none")) };
-            engineChoices.AddRange(TranslatorRegistry.All.Select(d => new EngineChoice(d.Id, d.DisplayName)));
+            engineChoices.AddRange(TranslatorRegistry.All.Select(d =>
+                new EngineChoice(d.Id, Loc.T($"settings.translation.engine.{d.Id}"))));
             var engineBox = new ComboBox
             {
                 ItemsSource = engineChoices,
@@ -372,8 +376,10 @@ public sealed class SettingsWindow : Window
             // 번역 표시 정책: 대상 언어 번역만 표시(제공자의 다른 언어 번역 숨김) + 원문과 같은 번역 숨김
             var onlyTargetTransCheck = WrapCheck("settings.onlyTargetTranslation", settings.ShowOnlyTargetTranslation, new Thickness(0, 12, 0, 0));
             var hideSameTransCheck = WrapCheck("settings.hideSameTranslation", settings.HideSameTranslation, new Thickness(0, 6, 0, 0));
+            var simplifyChineseCheck = WrapCheck("settings.simplifyChineseLyrics", settings.SimplifyChineseLyrics, new Thickness(0, 6, 0, 0));
             translation.Children.Add(onlyTargetTransCheck);
             translation.Children.Add(hideSameTransCheck);
+            translation.Children.Add(simplifyChineseCheck);
             translation.Children.Add(contribute);
 
             // 오버레이 동작 토글(오버레이 스타일 탭으로 이관)
@@ -793,6 +799,7 @@ public sealed class SettingsWindow : Window
                 settings.CharacterKaraoke = karaokeCheck.IsChecked == true;
                 settings.HideSameTranslation = hideSameTransCheck.IsChecked == true;
                 settings.ShowOnlyTargetTranslation = onlyTargetTransCheck.IsChecked == true;
+                settings.SimplifyChineseLyrics = simplifyChineseCheck.IsChecked == true;
                 settings.FadeAnimation = fadeCheck.IsChecked == true;
                 settings.HideOnMouseOver = hideOnHoverCheck.IsChecked == true;
                 settings.OverlayBackgroundEnabled = bgEnableCheck.IsChecked == true;
@@ -906,8 +913,6 @@ public sealed class SettingsWindow : Window
 
     // ---- 설정 백업 ----
 
-    private const string BackupFilter = "Musebase 백업 (*.musebase.json)|*.musebase.json|JSON (*.json)|*.json";
-
     /// <summary>
     /// 설정을 파일로 내보낸다. 비밀번호를 받으면 API 키·토큰을 그것으로 봉인해 함께 담고,
     /// 비우면 <b>키를 아예 빼고</b> 내보낸다 — 잠그지 않은 키를 파일에 흘리는 것보다 낫다.
@@ -922,7 +927,7 @@ public sealed class SettingsWindow : Window
 
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Filter = BackupFilter,
+            Filter = Loc.T("settings.backup.filter"),
             FileName = $"musebase-{DateTime.Now:yyyyMMdd}.musebase.json",
         };
         if (dialog.ShowDialog(this) != true) return;
@@ -958,7 +963,7 @@ public sealed class SettingsWindow : Window
     /// </summary>
     private void ImportSettings()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = BackupFilter, CheckFileExists = true };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = Loc.T("settings.backup.filter"), CheckFileExists = true };
         if (dialog.ShowDialog(this) != true) return;
 
         try
@@ -989,7 +994,10 @@ public sealed class SettingsWindow : Window
         }
         catch (Exception e)
         {
-            MessageBox.Show(this, Loc.T("settings.backup.failed", ("error", e.Message)),
+            var message = e.Data[SettingsBackup.ErrorCodeDataKey] is string code
+                ? Loc.T($"settings.backup.error.{code}")
+                : e.Message;
+            MessageBox.Show(this, Loc.T("settings.backup.failed", ("error", message)),
                 Loc.T("settings.backup.header"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }

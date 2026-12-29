@@ -14,10 +14,12 @@ namespace Musebase.Browser;
 /// <param name="Port">리슨 포트(기본 5123). 0이면 OS가 임의 포트를 배정하며 <see cref="BrowserDisplayServer.Urls"/>로 확인한다.</param>
 /// <param name="ListenLan">true면 모든 인터페이스(0.0.0.0)에 바인딩해 같은 LAN의 다른 기기가 접속할 수 있다. 기본은 localhost 전용.</param>
 /// <param name="Log">서버 로그(리슨 주소, 요청 오류 등)를 받을 콜백. null이면 로그를 내보내지 않는다.</param>
+/// <param name="UseSimplifiedChinese">Use Simplified Chinese for the display UI when the host requests it.</param>
 public sealed record BrowserDisplayOptions(
     int Port = 5123,
     bool ListenLan = false,
-    Action<string>? Log = null);
+    Action<string>? Log = null,
+    Func<bool>? UseSimplifiedChinese = null);
 
 /// <summary>
 /// 다른 앱(WPF/Android/콘솔)에 내장 가능한 브라우저 디스플레이 서버.
@@ -37,6 +39,9 @@ public sealed class BrowserDisplayServer : IAsyncDisposable
 {
     // 임베디드 index.html — 참조하는 exe에서 호스팅해도 파일 복사 없이 서빙된다.
     private static readonly Lazy<byte[]> IndexHtml = new(LoadIndexHtml);
+    private static readonly Lazy<byte[]> ChineseIndexHtml = new(() =>
+        System.Text.Encoding.UTF8.GetBytes(System.Text.Encoding.UTF8.GetString(IndexHtml.Value)
+            .Replace("<html lang=\"en\">", "<html lang=\"zh-Hans\">", StringComparison.Ordinal)));
 
     private readonly WebApplication _app;
 
@@ -92,10 +97,11 @@ public sealed class BrowserDisplayServer : IAsyncDisposable
         app.MapGet("/healthz", static () => "ok");
 
         // 정적 웹 디스플레이 — 임베디드 리소스에서 서빙(wwwroot 파일 복사 불필요).
-        app.MapGet("/", static () =>
-            Results.Bytes(IndexHtml.Value, "text/html; charset=utf-8"));
-        app.MapGet("/index.html", static () =>
-            Results.Bytes(IndexHtml.Value, "text/html; charset=utf-8"));
+        IResult DisplayPage() => Results.Bytes(
+            options.UseSimplifiedChinese?.Invoke() == true ? ChineseIndexHtml.Value : IndexHtml.Value,
+            "text/html; charset=utf-8");
+        app.MapGet("/", DisplayPage);
+        app.MapGet("/index.html", DisplayPage);
 
         app.Map("/ws", async context =>
         {

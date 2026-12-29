@@ -161,6 +161,11 @@ internal static class Program
             var overlay = new OverlayWindow(settings);
             overlay.SetUserVisible(settings.OverlayVisible);
 
+            var chineseLyricsDisplay = new ChineseLyricsDisplay();
+            (string? Content, string? Translation) DisplayLyrics(string? content, string? translation, string? trackTitle) =>
+                chineseLyricsDisplay.Apply(coordinator.CurrentLyrics, trackTitle, coordinator.TargetLanguage,
+                    settings.SimplifyChineseLyrics, content, translation);
+
             // 전체화면 앱(게임/영상) 활성 시 오버레이 자동 숨김.
             // **오버레이가 있는 모니터만** 본다 — 듀얼 모니터에서 옆 화면의 전체화면 때문에
             // 가사창이 사라지면(가리지도 않는데) 고장으로 보인다. 사람이 오버레이를 다른
@@ -507,6 +512,7 @@ internal static class Program
                     ApplySource(settings.PlaybackSource, settings.IncludeBrowsers);
                     // 가사 서버 주소·토큰 변경도 재시작 없이 반영한다.
                     LyricsEngineFactory.ApplyServer(coordinator, CurrentConfig(), Log.Write);
+                    PublishBrowserDisplay(coordinator.CurrentState);
                 },
                 onCheckUpdates: () => _ = RunUpdateCheckAsync(userInitiated: true));
                 settingsWindow.Show();
@@ -560,6 +566,15 @@ internal static class Program
                 return $"http://{host}:{port}";
             }
 
+            void PublishBrowserDisplay(PlaybackViewState state)
+            {
+                if (browserServer is not { } server) return;
+                var (content, translation) = DisplayLyrics(state.LineContent, state.LineTranslation, state.TrackTitle);
+                server.Publish(content == state.LineContent && translation == state.LineTranslation
+                    ? state
+                    : state with { LineContent = content, LineTranslation = translation });
+            }
+
             async Task StartBrowserDisplayAsync(bool userInitiated)
             {
                 if (browserServer is not null) return; // 이미 실행 중
@@ -568,9 +583,10 @@ internal static class Program
                     browserServer = await BrowserDisplayServer.StartAsync(new BrowserDisplayOptions(
                         Port: settings.BrowserDisplayPort,
                         ListenLan: settings.BrowserDisplayLan,
-                        Log: Log.Write));
-                    coordinator.StateChanged += browserServer.Publish; // 표시 상태 방송 연결
-                    browserServer.Publish(coordinator.CurrentState);    // 접속 전이라도 현재 상태 1회 반영
+                        Log: Log.Write,
+                        UseSimplifiedChinese: () => Loc.CurrentCode == "zh-Hans"));
+                    coordinator.StateChanged += PublishBrowserDisplay; // 표시 상태 방송 연결
+                    PublishBrowserDisplay(coordinator.CurrentState);    // 접속 전이라도 현재 상태 1회 반영
                     telemetry.CountFeature("browserDisplay");
 
                     var url = BrowserDisplayUrl(browserServer);
@@ -594,7 +610,7 @@ internal static class Program
                     Log.Write($"[browser] 시작 실패: {e.Message}");
                     if (browserServer is { } failed)
                     {
-                        coordinator.StateChanged -= failed.Publish;
+                        coordinator.StateChanged -= PublishBrowserDisplay;
                         try { await failed.DisposeAsync(); } catch { /* 정리 실패 무시 */ }
                         browserServer = null;
                     }
@@ -611,7 +627,7 @@ internal static class Program
             async Task StopBrowserDisplayAsync(bool save)
             {
                 if (browserServer is not { } server) return;
-                coordinator.StateChanged -= server.Publish;
+                coordinator.StateChanged -= PublishBrowserDisplay;
                 browserServer = null;
                 try { await server.DisposeAsync(); }
                 catch (Exception e) { Log.Write($"[browser] 정지 실패: {e.Message}"); }
@@ -937,9 +953,18 @@ internal static class Program
             coordinator.TranslationStatusChanged += _ => app.Dispatcher.BeginInvoke(RenderStatus);
             coordinator.CurrentLineChanged += line =>
             {
-                overlay.SetLine(line);
-                if (line?.Content is { } content)
-                    Log.Write($"[line] {content}{(line.Translation is { } t ? $" / {t}" : "")}");
+                if (line is null)
+                {
+                    overlay.SetLine(null);
+                    return;
+                }
+
+                var (content, translation) = DisplayLyrics(line.Content, line.Translation, coordinator.CurrentTrack?.Title);
+                overlay.SetLine(content == line.Content && translation == line.Translation
+                    ? line
+                    : line with { Content = content, Translation = translation });
+                if (line.Content is { } original)
+                    Log.Write($"[line] {original}{(line.Translation is { } t ? $" / {t}" : "")}");
             };
             coordinator.LineProgressChanged += overlay.SetProgress;
 

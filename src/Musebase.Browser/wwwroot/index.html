@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -93,6 +93,11 @@
   const fillEl = document.getElementById("line-fill");
   const transEl = document.getElementById("translation");
   const statusEl = document.getElementById("status");
+  const simplifiedChinese = document.documentElement.lang === "zh-Hans";
+  if (simplifiedChinese) {
+    document.title = "Musebase 浏览器歌词";
+    statusEl.textContent = "正在连接…";
+  }
 
   const measureCtx = document.createElement("canvas").getContext("2d");
 
@@ -112,7 +117,7 @@
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(`${proto}//${location.host}/ws`);
     let closed = false;
-    ws.onopen = () => setStatus("connected");
+    ws.onopen = () => setStatus(simplifiedChinese ? "已连接" : "connected");
     ws.onmessage = (ev) => {
       const receivedAt = Date.now();
       let s;
@@ -122,7 +127,7 @@
     ws.onclose = () => {
       if (closed) return;
       closed = true;
-      setStatus("reconnecting…");
+      setStatus(simplifiedChinese ? "正在重新连接…" : "reconnecting…");
       setTimeout(connect, 1500);
     };
     ws.onerror = () => { try { ws.close(); } catch { /* noop */ } };

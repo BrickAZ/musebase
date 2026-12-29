@@ -71,6 +71,9 @@ public sealed class AppSettings
     /// <summary>번역이 원문과 같으면 번역 줄을 숨긴다(예: 영어곡을 EN으로 번역해 원문과 중복).</summary>
     public bool HideSameTranslation { get; set; } = true;
 
+    /// <summary>Display Traditional Chinese lyrics in Simplified Chinese.</summary>
+    public bool SimplifyChineseLyrics { get; set; } = true;
+
     /// <summary>
     /// 대상 언어 번역(DeepL)만 표시하고, 제공자가 끼워 넣은 다른 언어 번역(주로 중국어)은 숨긴다.
     /// 기본 켬 → DeepL 키가 없으면 원문만 표시. 단, 대상이 중국어(ZH)면 제공자 번역이 곧 중국어이므로 그대로 표시.
@@ -386,7 +389,7 @@ public sealed class AppSettings
     public void ApplyBackup(JsonElement settings, Musebase.Core.Settings.SettingsBackup.Secrets? secrets)
     {
         var incoming = settings.Deserialize<AppSettings>(JsonOptions)
-            ?? throw new InvalidDataException("설정을 읽지 못했습니다.");
+            ?? throw new InvalidDataException(Loc.T("settings.backup.error.invalidSettings"));
 
         foreach (var property in typeof(AppSettings).GetProperties())
         {

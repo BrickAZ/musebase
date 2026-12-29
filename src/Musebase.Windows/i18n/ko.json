@@ -11,7 +11,6 @@
   "settings.preferredSources.hint": "하나 이상 고르면 그 앱들만 가사 소스로 씁니다 — 팟캐스트·영상 앱은 무시됩니다. 아무것도 고르지 않으면 자동 감지입니다(브라우저·영상·팟캐스트 앱은 자동으로 제외). 실행 중이 아닌 앱은 한 번 재생하기 전에는 목록에 뜨지 않습니다.",
   "common.save": "저장",
   "common.cancel": "취소",
-
   "settings.title": "Musebase 설정",
   "settings.tab.general": "일반",
   "settings.tab.translation": "번역",
@@ -62,7 +61,6 @@
   "settings.contribute": "번역 개선하기…",
   "settings.contribute.tooltip": "번역 기여 안내 열기 (GitHub)",
   "settings.save": "저장",
-
   "settings.telemetry.header": "사용 통계",
   "settings.telemetry.details": "수집 항목 안내 (TELEMETRY.md)…",
   "settings.telemetry.resetId": "익명 ID 재설정",
@@ -82,7 +80,6 @@
   "settings.backup.password.label": "비밀번호",
   "settings.backup.password.again": "한 번 더",
   "settings.backup.password.mismatch": "두 번 넣은 값이 다릅니다.",
-
   "telemetry.consent.title": "Musebase — 사용 통계",
   "telemetry.consent.intro": "익명 사용 통계를 공유해 Musebase 개선을 도와주시겠어요? 동의한 경우에만 수집합니다. 식별자는 이 기기에서 만든 무작위 ID이며, 가사 본문·재생 이력·개인정보는 절대 보내지 않습니다.",
   "telemetry.consent.basic": "기본 통계 — 기능·성능·환경 정보. 곡 정보는 포함하지 않습니다.",
@@ -90,7 +87,6 @@
   "telemetry.consent.details": "자세히: 수집 항목 전체 (TELEMETRY.md)…",
   "telemetry.consent.note": "두 항목 모두 기본값은 꺼짐입니다. 설정 → 일반에서 언제든 바꿀 수 있습니다.",
   "telemetry.consent.ok": "확인",
-
   "tray.tooltip.version": "Musebase v{version}",
   "tray.tooltip.status": "Musebase\n{status}",
   "tray.overlay.show": "오버레이 표시",
@@ -118,33 +114,26 @@
   "tray.exit": "종료",
   "tray.update.check": "업데이트 확인… (v{version})",
   "tray.update.install": "⬆ 업데이트 설치 (v{version})",
-
   "browserDisplay.dialog.title": "브라우저 디스플레이",
   "browserDisplay.dialog.body": "브라우저 디스플레이가 켜졌습니다.\n같은 네트워크의 기기에서 브라우저로 다음 주소를 여세요:\n\n{url}",
   "browserDisplay.status.on": "브라우저 디스플레이 켜짐 — {url}",
   "browserDisplay.fail": "포트 {port}에서 브라우저 디스플레이를 시작하지 못했습니다.\n{error}",
-
   "update.title": "Musebase 업데이트",
   "update.dev": "개발 빌드에서는 자동 업데이트를 사용할 수 없습니다.\n현재 버전: v{version}",
   "update.latest": "최신 버전입니다. (v{version})",
   "update.available": "새 버전 v{version} 이(가) 있습니다. (현재 v{current})\n지금 설치하고 재시작할까요?",
   "update.error": "업데이트 확인 중 오류가 발생했습니다.\n{error}",
-
   "export.filter": "LRC 파일 (*.lrc)|*.lrc",
   "export.fail": "내보내기 실패: {error}",
-
   "overlay.moveHint": "드래그: 이동 · 가장자리: 크기 조절",
-
   "lock.tooltip.locked": "클릭: 오버레이 이동/크기 조절 모드",
   "lock.tooltip.unlocked": "클릭: 오버레이 고정 (클릭스루)",
   "overlay.panel.show": "제어판 열기",
   "overlay.panel.hide": "제어판 닫기",
   "overlay.close": "가사 숨기기 (트레이·제어판에서 다시 켤 수 있습니다)",
-
   "controls.previous": "이전 곡",
   "controls.playPause": "재생/일시정지",
   "controls.next": "다음 곡",
-
   "about.appName": "Musebase for Windows",
   "about.version": "버전 {version}",
   "about.formerly": "formerly LyricsX for Windows",
@@ -155,7 +144,6 @@
   "about.link.home": "홈페이지",
   "about.link.license": "라이선스 (MPL-2.0)",
   "about.checkUpdates": "업데이트 확인",
-
   "mini.title": "Musebase",
   "mini.status.idle": "Musebase 실행 중",
   "mini.showOverlay": "오버레이 표시",
@@ -195,14 +183,12 @@
   "taskbar.category": "Musebase",
   "taskbar.overlay": "가사 오버레이 전환",
   "settings.mini.closeToTray": "닫기 시 트레이로 숨기기(작업표시줄에서 제거)",
-
   "translate.fail.quota": "번역 한도 초과 — 무료 엔진으로 전환하거나 설정에서 LibreTranslate를 선택하세요.",
   "translate.fail.auth": "번역 실패: API 키가 거부되었습니다. 설정에서 키를 확인하세요.",
   "translate.fail.rate": "번역 요청이 제한되고 있습니다 — 잠시 후 다시 시도합니다.",
   "translate.fail.server": "번역 서비스에서 서버 오류가 발생했습니다. 잠시 후 다시 시도하세요.",
   "translate.fail.network": "번역 서비스에 연결할 수 없습니다. 네트워크를 확인하세요.",
   "translate.fail.other": "번역에 실패했습니다. 자세한 내용은 로그를 확인하세요.",
-
   "translation.status.suffix": " · 번역: {status}",
   "translation.status.translating": "번역 중",
   "translation.status.live": "정상 번역",
@@ -211,7 +197,6 @@
   "translation.status.failed": "실패",
   "translation.status.disabled": "API 번역 꺼짐",
   "translation.status.disabledCache": "캐시 이용 (API 꺼짐)",
-
   "meaning.title": "이 곡의 의미",
   "meaning.loading": "불러오는 중…",
   "meaning.noTrack": "재생 중인 곡이 없습니다.",
@@ -219,7 +204,6 @@
   "meaning.none": "이 곡의 의미는 아직 없습니다.",
   "meaning.pending": "서버가 이 곡의 의미를 만드는 중입니다…",
   "meaning.credit": "출처:",
-
   "search.title": "가사 검색",
   "search.button": "검색",
   "search.label.title": "제목:",
@@ -235,7 +219,6 @@
   "search.status.none": "결과 없음",
   "search.status.count": "{count}건 (품질 순) — 항목을 선택하면 오른쪽에 미리보기",
   "search.status.fail": "검색 실패: {error}",
-
   "editor.title": "가사 편집 — {track}",
   "editor.simpleToggle": "간편 보기 (원문+번역)",
   "editor.lang.label": "언어:",
@@ -243,7 +226,6 @@
   "editor.hint.simple": "간편 보기: [mm:ss.xx]원문【번역】. 위 콤보에서 언어 선택. 저장 시 글자 단위 노래방(tt)·다른 언어 번역은 보존됩니다.",
   "editor.hint.full": "전체 보기(무손실): [mm:ss.xx]원문 · [mm:ss.xx][tr]번역 · [mm:ss.xx][tt]노래방태그. 원문/번역만 고치고 [tt] 줄은 그대로 두세요.",
   "editor.invalid": "가사 형식이 올바르지 않습니다. 타임태그([mm:ss.xx]) 줄이 하나 이상 필요합니다.",
-
   "status.noTrack": "재생 중인 곡 없음",
   "status.short.hidden": "가사 숨김(사용자 표시)",
   "status.short.cache": "캐시 ({service})",
@@ -262,5 +244,23 @@
   "status.wrong": "{track} — 가사 숨김(틀린 가사)",
   "status.instrumental": "{track} — 연주곡(가사 없음)",
   "status.manual": "{track} — 수동 선택 ({service})",
-  "status.edited": "{track} — 사용자 편집 반영"
+  "status.edited": "{track} — 사용자 편집 반영",
+  "settings.backup.filter": "Musebase 백업 (*.musebase.json)|*.musebase.json|JSON (*.json)|*.json",
+  "settings.preferredSources.groove": "미디어 플레이어(그루브)",
+  "settings.translation.engine.mymemory": "MyMemory (무료·무키)",
+  "settings.translation.engine.libretranslate": "LibreTranslate (자체호스팅/키)",
+  "settings.translation.engine.deepl": "DeepL",
+  "settings.translation.engine.google": "Google Cloud Translation (API 키)",
+  "settings.translation.engine.openrouter": "OpenRouter (LLM·모델 자유 선택)",
+  "settings.backup.error.wrongApp": "Musebase 백업 파일이 아닙니다.",
+  "settings.backup.error.newerVersion": "더 새 버전에서 만든 백업입니다. 앱을 먼저 업데이트하세요.",
+  "settings.backup.error.missingSettings": "백업에 설정이 들어 있지 않습니다.",
+  "settings.backup.error.passwordRequired": "이 백업에는 비밀번호가 필요합니다.",
+  "settings.backup.error.readFailed": "백업 파일을 읽지 못했습니다.",
+  "settings.backup.error.unknownEncryption": "모르는 잠금 방식입니다.",
+  "settings.backup.error.corrupt": "백업이 손상됐습니다.",
+  "settings.backup.error.wrongPassword": "비밀번호가 맞지 않습니다.",
+  "settings.backup.error.invalidSettings": "설정을 읽지 못했습니다.",
+  "settings.translation.engine.google-web": "Google 번역 (API 키 없음)",
+  "settings.simplifyChineseLyrics": "중국어 가사를 간체자로 표시"
 }

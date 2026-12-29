@@ -26,6 +26,7 @@ public static class SettingsBackup
 {
     /// <summary>파일 형식 번호. 나중에 모양이 바뀌면 이걸 보고 가른다.</summary>
     public const int FormatVersion = 1;
+    public const string ErrorCodeDataKey = "Musebase.SettingsBackup.ErrorCode";
 
     private const string AppTag = "musebase";
     private const string KdfTag = "pbkdf2-sha256";
@@ -95,17 +96,17 @@ public static class SettingsBackup
         var envelope = Parse(backupJson);
 
         if (envelope.App != AppTag)
-            throw new InvalidDataException("Musebase 백업 파일이 아닙니다.");
+            throw InvalidBackup("wrongApp", "Musebase 백업 파일이 아닙니다.");
         if (envelope.Version > FormatVersion)
-            throw new InvalidDataException("더 새 버전에서 만든 백업입니다. 앱을 먼저 업데이트하세요.");
+            throw InvalidBackup("newerVersion", "더 새 버전에서 만든 백업입니다. 앱을 먼저 업데이트하세요.");
         if (envelope.Settings.ValueKind != JsonValueKind.Object)
-            throw new InvalidDataException("백업에 설정이 들어 있지 않습니다.");
+            throw InvalidBackup("missingSettings", "백업에 설정이 들어 있지 않습니다.");
 
         Secrets? secrets = null;
         if (envelope.Secrets is { } locked)
         {
             if (string.IsNullOrEmpty(password))
-                throw new InvalidDataException("이 백업에는 비밀번호가 필요합니다.");
+                throw InvalidBackup("passwordRequired", "이 백업에는 비밀번호가 필요합니다.");
             secrets = Open(locked, password!);
         }
 
@@ -130,12 +131,19 @@ public static class SettingsBackup
         try
         {
             return JsonSerializer.Deserialize<Envelope>(backupJson, Json)
-                ?? throw new InvalidDataException("백업 파일을 읽지 못했습니다.");
+                ?? throw InvalidBackup("readFailed", "백업 파일을 읽지 못했습니다.");
         }
         catch (JsonException)
         {
-            throw new InvalidDataException("백업 파일을 읽지 못했습니다.");
+            throw InvalidBackup("readFailed", "백업 파일을 읽지 못했습니다.");
         }
+    }
+
+    private static InvalidDataException InvalidBackup(string code, string message)
+    {
+        var error = new InvalidDataException(message);
+        error.Data[ErrorCodeDataKey] = code;
+        return error;
     }
 
     // ---- 봉인 ----
@@ -164,7 +172,7 @@ public static class SettingsBackup
 
     private static Secrets Open(SealedSecrets locked, string password)
     {
-        if (locked.Kdf != KdfTag) throw new InvalidDataException("모르는 잠금 방식입니다.");
+        if (locked.Kdf != KdfTag) throw InvalidBackup("unknownEncryption", "모르는 잠금 방식입니다.");
 
         byte[] salt, nonce, payload;
         try
@@ -175,11 +183,11 @@ public static class SettingsBackup
         }
         catch (FormatException)
         {
-            throw new InvalidDataException("백업이 손상됐습니다.");
+            throw InvalidBackup("corrupt", "백업이 손상됐습니다.");
         }
 
         if (payload.Length < TagBytes || nonce.Length != NonceBytes)
-            throw new InvalidDataException("백업이 손상됐습니다.");
+            throw InvalidBackup("corrupt", "백업이 손상됐습니다.");
 
         var key = DeriveKey(password, salt, locked.Iterations);
         var cipher = payload.AsSpan(0, payload.Length - TagBytes);
@@ -194,17 +202,17 @@ public static class SettingsBackup
         catch (CryptographicException)
         {
             // AES-GCM은 비밀번호가 틀리면 인증에서 걸린다 — 손상과 구별할 길이 없고, 구별할 이유도 없다.
-            throw new InvalidDataException("비밀번호가 맞지 않습니다.");
+            throw InvalidBackup("wrongPassword", "비밀번호가 맞지 않습니다.");
         }
 
         try
         {
             return JsonSerializer.Deserialize<Secrets>(plain, Json)
-                ?? throw new InvalidDataException("백업이 손상됐습니다.");
+                ?? throw InvalidBackup("corrupt", "백업이 손상됐습니다.");
         }
         catch (JsonException)
         {
-            throw new InvalidDataException("백업이 손상됐습니다.");
+            throw InvalidBackup("corrupt", "백업이 손상됐습니다.");
         }
     }
 
