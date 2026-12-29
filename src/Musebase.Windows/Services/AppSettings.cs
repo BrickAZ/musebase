@@ -71,6 +71,11 @@ public sealed class AppSettings
     /// <summary>번역이 원문과 같으면 번역 줄을 숨긴다(예: 영어곡을 EN으로 번역해 원문과 중복).</summary>
     public bool HideSameTranslation { get; set; } = true;
 
+    // Compare the displayed strings, after any Traditional-to-Simplified conversion.
+    public bool ShouldHideTranslation(string? content, string? translation) =>
+        HideSameTranslation && content is not null && translation is not null
+        && string.Equals(translation.Trim(), content.Trim(), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Display Traditional Chinese lyrics in Simplified Chinese.</summary>
     public bool SimplifyChineseLyrics { get; set; } = true;
 

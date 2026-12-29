@@ -198,9 +198,7 @@ public sealed class OverlayWindow : Window
         // 옵션: 번역이 원문과 같으면 번역 줄을 숨겨 원문만 표시.
         // 단, 이 경우에도 원문 폰트는 '번역 있을 때' 크기를 유지한다(레이아웃 튐 방지).
         var rawTranslation = line?.Translation;
-        _translationSuppressedAsSame = _settings.HideSameTranslation
-            && rawTranslation is not null && line?.Content is { } content
-            && string.Equals(rawTranslation.Trim(), content.Trim(), StringComparison.OrdinalIgnoreCase);
+        _translationSuppressedAsSame = _settings.ShouldHideTranslation(line?.Content, rawTranslation);
         var translation = _translationSuppressedAsSame ? null : rawTranslation;
 
         _translationLine.Text = translation ?? string.Empty;

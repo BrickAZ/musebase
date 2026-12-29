@@ -116,7 +116,7 @@ public sealed class LyricsCoordinator : IDisposable
     /// - "대상 언어만" 켬: tr:{target}(기계번역)만, 제공자의 다른 언어 번역은 숨김.
     /// - 끔: tr:{target} → 제공자 tr 폴백(기존 동작).
     /// </summary>
-    private string? ResolveDisplayTranslation(LineAttachments att)
+    public string? ResolveDisplayTranslation(LineAttachments att)
     {
         if (TargetIsChinese) return ChineseLyricTranslations.Get(att, TargetLanguage);
         if (ShowOnlyTargetTranslation) return att.Translation(TargetLangLower);

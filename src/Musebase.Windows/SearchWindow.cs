@@ -16,6 +16,7 @@ namespace Musebase.Windows;
 public sealed class SearchWindow : Window
 {
     private readonly LyricsCoordinator _coordinator;
+    private readonly AppSettings _settings;
     private readonly TextBox _titleBox;
     private readonly TextBox _artistBox;
     private readonly ListView _resultList;
@@ -28,9 +29,10 @@ public sealed class SearchWindow : Window
     private sealed record ResultRow(Lyrics Lyrics, string Service, string Title, string Artist,
         int LineCount, string Translated, string Quality);
 
-    public SearchWindow(LyricsCoordinator coordinator)
+    public SearchWindow(LyricsCoordinator coordinator, AppSettings settings)
     {
         _coordinator = coordinator;
+        _settings = settings;
 
         Title = Loc.T("search.title");
         Width = 900;
@@ -168,7 +170,7 @@ public sealed class SearchWindow : Window
         }
     }
 
-    private void UpdatePreview()
+    internal void UpdatePreview()
     {
         if (_resultList.SelectedItem is not ResultRow row)
         {
@@ -176,13 +178,20 @@ public sealed class SearchWindow : Window
             return;
         }
 
-        var lang = _coordinator.TargetLanguage?.ToLowerInvariant();
+        // Classify the selected candidate, never the lyrics currently playing.
+        var display = new ChineseLyricsDisplay();
+        var trackTitle = _coordinator.CurrentTrack?.Title;
         var sb = new StringBuilder();
         foreach (var line in row.Lyrics.Lines)
         {
-            sb.AppendLine(line.Content);
-            var tr = string.IsNullOrEmpty(lang) ? line.Attachments.Translation() : line.Attachments.Translation(lang, null);
-            if (!string.IsNullOrEmpty(tr)) sb.AppendLine("    " + tr);
+            if (!line.Enabled) continue;
+            var (content, translation) = display.Apply(
+                row.Lyrics, trackTitle, _coordinator.TargetLanguage, _settings.SimplifyChineseLyrics,
+                line.Content, _coordinator.ResolveDisplayTranslation(line.Attachments));
+            sb.AppendLine(content);
+            if (!string.IsNullOrWhiteSpace(content) && !string.IsNullOrWhiteSpace(translation)
+                && !_settings.ShouldHideTranslation(content, translation))
+                sb.Append("    ").AppendLine(translation);
         }
         _preview.Text = sb.ToString().TrimEnd();
     }

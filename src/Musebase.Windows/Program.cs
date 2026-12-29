@@ -332,7 +332,7 @@ internal static class Program
             void OpenSearch()
             {
                 telemetry.CountFeature("search");
-                new SearchWindow(coordinator).Show();
+                new SearchWindow(coordinator, settings).Show();
             }
             void OpenLyricsEditor()
             {
@@ -511,6 +511,7 @@ internal static class Program
                 {
                     ApplyTranslationConfig("settings");
                     overlay.ApplyStyle();
+                    foreach (var search in app.Windows.OfType<SearchWindow>()) search.UpdatePreview();
                     // 선호 음악 앱이 바뀌었을 수 있으므로 소스 선택도 다시 적용한다.
                     ApplySource(settings.PlaybackSource, settings.IncludeBrowsers);
                     // 가사 서버 주소·토큰 변경도 재시작 없이 반영한다.

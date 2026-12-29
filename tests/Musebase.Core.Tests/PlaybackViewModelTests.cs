@@ -1,3 +1,4 @@
+using Musebase.Core;
 using Musebase.Engine;
 using Xunit;
 
@@ -27,8 +28,47 @@ public class PlaybackViewModelTests
     private sealed class InlineDispatcher : IEngineDispatcher
     {
         public void Post(Action action) => action();
-        public IEngineTimer CreateTimer(TimeSpan interval, Action tick) => new NoopTimer();
+        public Action Tick { get; private set; } = null!;
+        public IEngineTimer CreateTimer(TimeSpan interval, Action tick)
+        {
+            Tick = tick;
+            return new NoopTimer();
+        }
         private sealed class NoopTimer : IEngineTimer { public void Start() { } public void Stop() { } }
+    }
+
+    [Theory]
+    [InlineData("ZH", true, null, "tr:zh-hans", "简体测试", "简体测试")]
+    [InlineData("ZH", true, null, "tr:zh-hant", "繁體測試", "繁體測試")]
+    [InlineData("zh-Hans", true, null, "tr:zh-tw", "測試", "測試")]
+    [InlineData("ZH", true, "来源译文", "tr:zh", "备用译文", "来源译文")]
+    [InlineData("ZH", true, "テスト", "tr:zh-cn", "中文测试", "中文测试")]
+    [InlineData("ZH", true, "テスト", "tr:ko", "테스트", null)]
+    [InlineData("KO", true, "来源译文", "tr:zh", "中文测试", null)]
+    [InlineData("KO", false, "来源译文", "tr:zh", "中文测试", "来源译文")]
+    [InlineData("KO", false, "来源译文", "tr:ko", "테스트", "테스트")]
+    public async Task CandidateTranslation_MatchesPlaybackAfterManualSelection(
+        string target, bool onlyTarget, string? provider, string tag, string value, string? expected)
+    {
+        var dispatcher = new InlineDispatcher();
+        using var coordinator = new LyricsCoordinator(new FakeSource(), dispatcher)
+        {
+            TargetLanguage = target,
+            ShowOnlyTargetTranslation = onlyTarget,
+        };
+        var line = new LyricsLine("Sample", 0);
+        line.Attachments["tr"] = provider;
+        line.Attachments[tag] = value;
+        var candidate = new Lyrics([line]);
+
+        var preview = coordinator.ResolveDisplayTranslation(line.Attachments);
+        Assert.Equal(expected, preview);
+        Assert.Null(coordinator.CurrentLyrics);
+
+        await coordinator.UseLyricsAsync(candidate);
+        dispatcher.Tick();
+        Assert.Equal(line.Content, coordinator.CurrentState.LineContent);
+        Assert.Equal(preview, coordinator.CurrentState.LineTranslation);
     }
 
     [Fact]
