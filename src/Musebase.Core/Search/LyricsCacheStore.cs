@@ -37,13 +37,15 @@ public sealed class LyricsCacheStore : IDisposable
     private static string Normalize(string s) =>
         string.Join(' ', s.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
-    public Lyrics? Get(string title, string artist)
+    public Lyrics? Get(string title, string artist) => GetByKey(MakeKey(title, artist));
+
+    public Lyrics? GetByKey(string key)
     {
         lock (_lock)
         {
             using var cmd = _connection.CreateCommand();
             cmd.CommandText = "SELECT lrc, service FROM lyrics_cache WHERE key = $k";
-            cmd.Parameters.AddWithValue("$k", MakeKey(title, artist));
+            cmd.Parameters.AddWithValue("$k", key);
             using var reader = cmd.ExecuteReader();
             if (!reader.Read()) return null;
 
@@ -56,7 +58,9 @@ public sealed class LyricsCacheStore : IDisposable
         }
     }
 
-    public void Set(string title, string artist, Lyrics lyrics)
+    public void Set(string title, string artist, Lyrics lyrics) => SetByKey(MakeKey(title, artist), lyrics);
+
+    public void SetByKey(string key, Lyrics lyrics)
     {
         lock (_lock)
         {
@@ -66,7 +70,7 @@ public sealed class LyricsCacheStore : IDisposable
                 VALUES ($k, $l, $s, datetime('now'))
                 ON CONFLICT (key) DO UPDATE SET lrc = $l, service = $s, updated_at = datetime('now')
                 """;
-            cmd.Parameters.AddWithValue("$k", MakeKey(title, artist));
+            cmd.Parameters.AddWithValue("$k", key);
             cmd.Parameters.AddWithValue("$l", lyrics.ToString());
             var service = lyrics.Metadata.ServiceName;
             if (lyrics.Metadata.IsManualSelection) service = ManualPrefix + (service ?? "Cache");
@@ -75,13 +79,15 @@ public sealed class LyricsCacheStore : IDisposable
         }
     }
 
-    public void Remove(string title, string artist)
+    public void Remove(string title, string artist) => RemoveByKey(MakeKey(title, artist));
+
+    public void RemoveByKey(string key)
     {
         lock (_lock)
         {
             using var cmd = _connection.CreateCommand();
             cmd.CommandText = "DELETE FROM lyrics_cache WHERE key = $k";
-            cmd.Parameters.AddWithValue("$k", MakeKey(title, artist));
+            cmd.Parameters.AddWithValue("$k", key);
             cmd.ExecuteNonQuery();
         }
     }

@@ -29,7 +29,7 @@ public sealed class SearchWindow : Window
     private string _resultStatus = "";
 
     private string? CurrentTrackKey => _coordinator.CurrentTrack is { } track
-        ? LyricsCacheStore.MakeKey(track.Title, track.Artist) : null;
+        ? _coordinator.RecordingKey(track) : null;
 
     private sealed record ResultRow(Lyrics Lyrics, string Service, string Title, string Artist,
         int LineCount, string Translated, string Quality);

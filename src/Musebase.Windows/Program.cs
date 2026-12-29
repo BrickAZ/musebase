@@ -149,20 +149,8 @@ internal static class Program
 
 #if MUSEBASE_PREVIEW
             var matcher = new Musebase.Core.Search.LyricsMatchPolicy(OpenCcSimplifier.Convert);
-            var aliasesPath = Path.Combine(AppProfile.DataDirectory, "ArtistAliases.json");
-            try
-            {
-                if (File.Exists(aliasesPath))
-                {
-                    var aliases = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(aliasesPath));
-                    foreach (var (alias, name) in aliases ?? [])
-                        if (!string.IsNullOrWhiteSpace(name)) matcher.AddArtistAlias(alias, name);
-                }
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-            {
-                Log.Write($"[match] ArtistAliases.json: {e.GetType().Name}");
-            }
+            matcher.LoadProfile(AppProfile.DataDirectory, Log.Write);
+            coordinator.IsSpotifySource = MediaSessionPolicy.IsSpotify;
             coordinator.MatchPolicy = matcher;
 #endif
 

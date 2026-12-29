@@ -35,8 +35,12 @@ public sealed class LyricsSearchService
         var requests = new List<LyricsSearchRequest> { request };
         foreach (var variant in SearchTermCleaner.Variants(request.Term))
             requests.Add(request with { Term = variant });
-        if (MatchPolicy?.Alternate(request.Term) is { } alternate && !requests.Any(r => r.Term == alternate))
-            requests.Add(request with { Term = alternate });
+        if (MatchPolicy is { } policy)
+        {
+            foreach (var alternate in policy.Variants(request.Term))
+                if (!requests.Any(r => r.Term == alternate))
+                    requests.Add(request with { Term = alternate });
+        }
 
         var channel = Channel.CreateUnbounded<Lyrics>();
         var seen = new HashSet<string>();
@@ -112,6 +116,11 @@ public sealed class LyricsSearchService
     public async Task<Lyrics?> SearchBestAsync(LyricsSearchRequest request, CancellationToken ct = default)
     {
         var all = await SearchAllAsync(request, ct).ConfigureAwait(false);
-        return all.FirstOrDefault();
+        if (MatchPolicy is not { } policy || request.Term.IsKeyword) return all.FirstOrDefault();
+        return all.Select(l => (Lyrics: l, Match: policy.Evaluate(
+                l, request.Term.Title!, request.Term.Artist!, request.Duration, null)))
+            .Where(item => item.Match.Issue == MatchIssue.None)
+            .OrderByDescending(item => item.Match.Score)
+            .Select(item => item.Lyrics).FirstOrDefault();
     }
 }

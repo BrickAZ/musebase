@@ -56,14 +56,44 @@ public class ChineseMatchTests
         Assert.Null(policy.Alternate(new SearchTerm("かな", "東京")));
     }
 
-    [Fact]
-    public void KanjiArtistDoesNotForceChineseRulesOnRomanizedJapaneseReleases()
+    [Theory]
+    [InlineData("Never see me again", "Anakin", "Never see me again（Explicit）", "TheFloridaMan", MatchIssue.Artist)]
+    [InlineData("First", "Anakin", "Second", "Anakin", MatchIssue.Title)]
+    [InlineData("Dancin - Krono Remix", "Aaron Smith", "Dancin (remix：Krono)", "Aaron Smith", MatchIssue.None)]
+    [InlineData("Em Oi Cu Vui", "Touliver", "EM ƠI CỨ VUI", "Touliver", MatchIssue.None)]
+    [InlineData("Example - From Movie", "Artist", "Example", "Artist", MatchIssue.None)]
+    [InlineData("Example", "Artist", "Example", "Artist", MatchIssue.None)]
+    [InlineData("Golden Hour", "JVKE", "Golden Hour (Orchestral Version)", "JVKE", MatchIssue.Version)]
+    [InlineData("Example", "Artist", "Example (DJ Remix)", "Artist", MatchIssue.Version)]
+    [InlineData("Example (A Remix)", "Artist", "Example (B Remix)", "Artist", MatchIssue.Version)]
+    [InlineData("Example", "Artist", "Example (Acoustic)", "Artist", MatchIssue.Version)]
+    [InlineData("Example", "Artist", "Example - Live", "Artist", MatchIssue.Version)]
+    [InlineData("Example - Live", "Artist", "Example", "Artist", MatchIssue.Version)]
+    [InlineData("Example - Live at Hall A", "Artist", "Example (Live at Hall B)", "Artist", MatchIssue.Version)]
+    [InlineData("Example - Live at Hall A", "Artist", "Example (Live at Hall A)", "Artist", MatchIssue.None)]
+    [InlineData("Example", "Artist", "Example (Explicit)", "Artist", MatchIssue.None)]
+    [InlineData("Mañana", "Música", "Mañana", "Música", MatchIssue.None)]
+    [InlineData("星の歌", "アキ", "星の歌", "別人", MatchIssue.Artist)]
+    [InlineData("오늘", "가수", "내일", "가수", MatchIssue.Title)]
+    [InlineData("Same", "A, Guest", "Same", "B, Guest", MatchIssue.Artist)]
+    public void AllLanguagesUseIdentityChecks(string title, string artist, string actual, string singer, MatchIssue issue)
     {
-        var japanese = Song("ドゥーマー", "東京真中");
-        Assert.False(LyricsMatchPolicy.AppliesTo("Doomer", "東京真中", japanese));
-        Assert.Equal(MatchIssue.None, Policy.Evaluate(japanese, "Doomer", "東京真中", 180, "").Issue);
-        Assert.Equal(MatchIssue.Title, Policy.Evaluate(japanese, "飛車", "羅大佑", 180, "").Issue);
-        Assert.True(LyricsMatchPolicy.AppliesTo("Demo", "羅大佑", Song("Demo", "羅大佑")));
+        Assert.Equal(issue, Policy.Evaluate(Song(actual, singer), title, artist, 180, "").Issue);
+    }
+
+    [Fact]
+    public void SongAliasesAreBidirectionalButScopedToTheArtist()
+    {
+        var policy = new LyricsMatchPolicy(OpenCcSimplifier.Convert);
+        policy.AddArtistAlias("kakizaki yuta", "柿崎ユウタ");
+        policy.AddTitleAlias("柿崎ユウタ", "Lepido", "レピド");
+        Assert.Equal(MatchIssue.None, policy.Evaluate(Song("レピド", "柿崎ユウタ"), "Lepido", "kakizaki yuta", null, "").Issue);
+        Assert.Equal(MatchIssue.None, policy.Evaluate(Song("Lepido", "kakizaki yuta"), "レピド", "柿崎ユウタ", null, "").Issue);
+        Assert.Equal(MatchIssue.Title, policy.Evaluate(Song("レピド", "Other"), "Lepido", "Other", null, "").Issue);
+        Assert.Equal(MatchIssue.Artist, policy.Evaluate(Song("レピド", "Other"), "Lepido", "kakizaki yuta", null, "").Issue);
+        Assert.Equal(MatchIssue.Duration, policy.Evaluate(Song("レピド", "柿崎ユウタ"), "Lepido", "kakizaki yuta", 600, "").Issue);
+        Assert.Equal(new SearchTerm("レピド", "柿崎ユウタ"), policy.Alternate(new SearchTerm("Lepido", "kakizaki yuta")));
+        Assert.Equal(new SearchTerm("Lepido", "kakizaki yuta"), policy.Alternate(new SearchTerm("レピド", "柿崎ユウタ")));
     }
 
     [Fact]
@@ -113,7 +143,7 @@ public class ChineseMatchTests
         Assert.All(seen, t => Assert.Equal("飞车（粤语版）", t));
         Assert.Contains(new SearchTerm("飞车", "罗大佑"), provider.Requests);
         Assert.Contains(new SearchTerm(track.Title, track.Artist), provider.Requests);
-        Assert.Equal("飞车（粤语版）", cache.Get(track.Title, track.Artist)!.IdTags["ti"]);
+        Assert.Equal("飞车（粤语版）", cache.GetByKey(engine.RecordingKey(track))!.IdTags["ti"]);
     }
 
     [Fact]
@@ -175,6 +205,121 @@ public class ChineseMatchTests
         engine.Start();
         Assert.Equal("自定标题", engine.CurrentLyrics!.IdTags["ti"]);
         Assert.Empty(provider.Requests);
+    }
+
+    [Fact]
+    public async Task AliasSearchRetainsSimplifiedQueryAndChecksTheOriginalRequest()
+    {
+        var policy = new LyricsMatchPolicy(OpenCcSimplifier.Convert);
+        policy.AddArtistAlias("Luo Dayou", "罗大佑");
+        var provider = new Provider(Song("火车", "罗大佑"));
+        var service = new LyricsSearchService(provider) { MatchPolicy = policy };
+        Assert.Null(await service.SearchBestAsync(LyricsSearchRequest.ByInfo("飛車", "羅大佑", 180)));
+        Assert.Contains(new SearchTerm("飞车", "罗大佑"), provider.Requests);
+        Assert.Contains(new SearchTerm("飞车", "Luo Dayou"), provider.Requests);
+        Assert.Equal(provider.Requests.Count, provider.Requests.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task LegacyAndServerSelectionFromAnotherAlbumCannotOverrideNewRecording()
+    {
+        using var cache = new LyricsCacheStore(":memory:");
+        var track = new TrackInfo("Song", "Artist", "B", TimeSpan.FromSeconds(180), "Spotify.exe");
+        var old = Song("Song", "Artist", "A");
+        old.Metadata.IsManualSelection = true;
+        cache.Set(track.Title, track.Artist, old);
+        var provider = new Provider(Song("Song", "Artist", "B"));
+        using var engine = Make(track, cache, provider);
+        engine.RemoteCache = new Remote(Song("Song", "Artist", "A"));
+        engine.Start();
+        await provider.Saved.Task.WaitAsync(TimeSpan.FromSeconds(4));
+        Assert.Equal("B", engine.CurrentLyrics!.IdTags["al"]);
+        Assert.Equal("A", cache.Get(track.Title, track.Artist)!.IdTags["al"]);
+    }
+
+    [Fact]
+    public async Task ForeignLanguageCacheAndRemoteAreBothChecked()
+    {
+        var track = new TrackInfo("Never see me again", "Anakin", "Single", TimeSpan.FromSeconds(205), "Spotify.exe");
+        var wrong = Song("Never see me again (Explicit)", "TheFloridaMan", duration: 601);
+        var right = Song(track.Title, track.Artist, track.Album, duration: 205);
+        using var cache = new LyricsCacheStore(":memory:");
+        cache.Set(track.Title, track.Artist, wrong);
+        var provider = new Provider(wrong, right);
+        using var engine = Make(track, cache, provider);
+        engine.RemoteCache = new Remote(wrong);
+        var seen = new List<string>();
+        engine.StatusChanged += _ => { if (engine.CurrentLyrics is { } l) seen.Add(l.IdTags["ar"]); };
+        engine.Start();
+        await provider.Saved.Task.WaitAsync(TimeSpan.FromSeconds(4));
+        Assert.NotEmpty(seen);
+        Assert.All(seen, artist => Assert.Equal("Anakin", artist));
+        Assert.Equal("Anakin", cache.GetByKey(engine.RecordingKey(track))!.IdTags["ar"]);
+        Assert.Equal("TheFloridaMan", cache.Get(track.Title, track.Artist)!.IdTags["ar"]);
+    }
+
+    [Fact]
+    public void ScriptFoldingDoesNotCollapseSeparateSpotifyIds()
+    {
+        var policy = new LyricsMatchPolicy(OpenCcSimplifier.Convert);
+        policy.AddSpotifyTrack("0123456789012345678901", "风吹丹顶鹤", "葛东琪", "第二街区", 304.313);
+        policy.AddSpotifyTrack("0123456789012345678902", "風吹丹頂鶴", "葛東琪", "第二街區", 304.313);
+        var a = policy.RecordingKey("风吹丹顶鹤", "葛东琪", "第二街区", 304, true);
+        var b = policy.RecordingKey("風吹丹頂鶴", "葛東琪", "第二街區", 304, true);
+        Assert.Equal("v2:spotify:0123456789012345678901", a);
+        Assert.Equal("v2:spotify:0123456789012345678902", b);
+    }
+
+    [Fact]
+    public void SpotifyRequiresUniqueExactReleaseMetadata()
+    {
+        var policy = new LyricsMatchPolicy(OpenCcSimplifier.Convert);
+        const string first = "0123456789012345678901", second = "0123456789012345678902";
+        policy.AddSpotifyTrack(first, "Golden Hour", "JVKE", "Studio", 209.259);
+        policy.AddSpotifyTrack(second, "Golden Hour", "JVKE", "Alternate", 209.259);
+        string Key(string album, double? seconds, bool spotify = true) =>
+            policy.RecordingKey("golden hour", "JVKE", album, seconds, spotify);
+        Assert.Equal("v2:spotify:" + first, Key("Studio", 209));
+        Assert.Equal("v2:spotify:" + second, Key("Alternate", 209));
+        Assert.DoesNotContain("spotify:", Key("", 209));
+        Assert.DoesNotContain("spotify:", Key("Studio", null));
+        Assert.DoesNotContain("spotify:", Key("Studio", 270));
+        Assert.DoesNotContain("spotify:", Key("Studio", 209, false));
+        Assert.NotEqual(Key("Live", 180), Key("Live", 240));
+        Assert.NotEqual(Key("Live", 180), Key("Other", 180));
+        policy.AddSpotifyTrack(second, "Golden Hour", "JVKE", "Studio", 209);
+        Assert.DoesNotContain("spotify:", Key("Studio", 209));
+    }
+
+    [Fact]
+    public async Task SelectionsEditsAndSuppressionAreIsolatedByRecording()
+    {
+        using var cache = new LyricsCacheStore(":memory:");
+        var a = new TrackInfo("Song", "Artist", "A", TimeSpan.FromSeconds(180), "Spotify.exe");
+        var b = a with { Album = "B" };
+        var c = b with { Duration = TimeSpan.FromSeconds(290) };
+        var source = new Source(a);
+        using var engine = new LyricsCoordinator(source, new Dispatcher(), new LyricsSearchService(new Provider()))
+            { Cache = cache, MatchPolicy = Policy, TargetLanguage = "ZH" };
+        engine.Start();
+        await engine.UseLyricsAsync(Song("Choice A", "Singer"));
+        source.Update(b);
+        Assert.Null(engine.CurrentLyrics);
+        await engine.UseLyricsAsync(Song("Choice B", "Singer"));
+        source.Update(c);
+        Assert.Null(engine.CurrentLyrics);
+        engine.SetCurrentInstrumental(true);
+        source.Update(a);
+        Assert.Equal("Choice A", engine.CurrentLyrics!.IdTags["ti"]);
+        engine.SaveEditedLyrics(b, Song("Edit B", "Singer"));
+        Assert.Equal("Choice A", engine.CurrentLyrics!.IdTags["ti"]);
+        engine.MarkWrongLyrics();
+        source.Update(b);
+        Assert.Equal("Edit B", engine.CurrentLyrics!.IdTags["ti"]);
+        source.Update(c);
+        Assert.Equal(LyricsStatusKind.Instrumental, engine.CurrentStatus!.Kind);
+        source.Update(a);
+        Assert.Equal(LyricsStatusKind.HiddenByUser, engine.CurrentStatus!.Kind);
     }
 
     private static LyricsCoordinator Make(TrackInfo track, LyricsCacheStore cache, Provider provider) =>
