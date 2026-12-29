@@ -255,6 +255,7 @@
   "settings.translation.engine.deepl": "DeepL",
   "settings.translation.engine.google": "Google Cloud Translation (API key)",
   "settings.translation.engine.openrouter": "OpenRouter (choose any LLM)",
+  "settings.translation.engine.anthropic": "Anthropic Claude (API key, choose a model)",
   "settings.backup.error.wrongApp": "This is not a Musebase backup.",
   "settings.backup.error.newerVersion": "This backup was created with a newer version. Update Musebase first.",
   "settings.backup.error.missingSettings": "The backup contains no settings.",

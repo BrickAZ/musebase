@@ -255,6 +255,7 @@
   "settings.translation.engine.deepl": "DeepL",
   "settings.translation.engine.google": "Google Cloud Translation (API 키)",
   "settings.translation.engine.openrouter": "OpenRouter (LLM·모델 자유 선택)",
+  "settings.translation.engine.anthropic": "Anthropic Claude (API 키·모델 자유 선택)",
   "settings.backup.error.wrongApp": "Musebase 백업 파일이 아닙니다.",
   "settings.backup.error.newerVersion": "더 새 버전에서 만든 백업입니다. 앱을 먼저 업데이트하세요.",
   "settings.backup.error.missingSettings": "백업에 설정이 들어 있지 않습니다.",
