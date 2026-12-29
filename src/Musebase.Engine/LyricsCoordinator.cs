@@ -98,7 +98,7 @@ public sealed class LyricsCoordinator : IDisposable
     private string TargetLangLower => TargetLanguage.ToLowerInvariant();
 
     /// <summary>대상 언어가 중국어(zh/zh-hans/zh-hant)인가 — 제공자 번역(중국어)을 그대로 쓴다.</summary>
-    private bool TargetIsChinese => TargetLangLower.StartsWith("zh", StringComparison.Ordinal);
+    private bool TargetIsChinese => ChineseLyricTranslations.IsChineseTarget(TargetLanguage);
 
     /// <summary>
     /// 표시할 번역 결정.
@@ -108,7 +108,7 @@ public sealed class LyricsCoordinator : IDisposable
     /// </summary>
     private string? ResolveDisplayTranslation(LineAttachments att)
     {
-        if (TargetIsChinese) return att.Translation(null, TargetLangLower);
+        if (TargetIsChinese) return ChineseLyricTranslations.Get(att, TargetLanguage);
         if (ShowOnlyTargetTranslation) return att.Translation(TargetLangLower);
         return att.Translation(TargetLangLower, null);
     }
@@ -363,7 +363,7 @@ public sealed class LyricsCoordinator : IDisposable
                     skippedVocal++;
                     continue;
                 }
-                if (CurrentLyrics is null || lyrics.Quality() > CurrentLyrics.Quality())
+                if (CurrentLyrics is null || CandidateScore(lyrics) > CandidateScore(CurrentLyrics))
                 {
                     CurrentLyrics = lyrics;
                     _lastLineIndex = int.MinValue; // 라인 재계산 강제
@@ -371,7 +371,7 @@ public sealed class LyricsCoordinator : IDisposable
                         LyricsStatusKind.Found, track.ToString(), lyrics.Metadata.ServiceName ?? "", lyrics.Quality()));
                     // 양보 중이면 후보마다 번역하지 않는다 — 루프가 끝난 뒤 최종 채택본에 대해
                     // 한 번만, 그것도 서버를 먼저 기다려 보고 번역한다.
-                    if (!yielding) await TranslateAsync(lyrics, cts.Token);
+                    if (!yielding && !TargetIsChinese) await TranslateAsync(lyrics, cts.Token);
                 }
             }
 
@@ -390,6 +390,10 @@ public sealed class LyricsCoordinator : IDisposable
                     Log?.Invoke($"[server] 양보 시간 초과 — 직접 번역합니다: {track}");
                     await TranslateAsync(adopted, cts.Token);
                 }
+            }
+            else if (TargetIsChinese && CurrentLyrics is { } chineseCandidate && !cts.Token.IsCancellationRequested)
+            {
+                await TranslateAsync(chineseCandidate, cts.Token);
             }
 
             if (CurrentLyrics is null && instrumentalTitle)
@@ -619,8 +623,11 @@ public sealed class LyricsCoordinator : IDisposable
     /// </summary>
     private async Task TranslateAsync(Lyrics lyrics, CancellationToken ct, bool persistAfter = false)
     {
-        // 대상=중국어면 제공자 번역(중국어)을 그대로 쓰므로 DeepL을 거치지 않는다.
-        if (TargetIsChinese) { SetTranslationStatus(TranslationDisplayStatus.None); return; }
+        if (lyrics.Metadata.ServiceName == HttpRemoteLyricsCache.EditedServiceName)
+        {
+            SetTranslationStatus(TranslationDisplayStatus.None);
+            return;
+        }
         if (Translation is not { IsEnabled: true } service) { SetTranslationStatus(TranslationDisplayStatus.None); return; }
         _lastTranslationFailure = null;
         // API 번역을 껐으면 "번역 중"으로 깜빡이지 않고 처음부터 꺼짐으로 표시한다.
@@ -693,6 +700,14 @@ public sealed class LyricsCoordinator : IDisposable
     /// 채운 곡이 서버 번역을 기다리지 않는다(<see cref="TranslationCoverage"/>).
     /// </summary>
     private bool HasTargetTranslation(Lyrics lyrics) => TranslationCoverage.IsTranslated(lyrics, TargetLangLower);
+
+    private double CandidateScore(Lyrics lyrics)
+    {
+        var quality = lyrics.Quality();
+        if (!TargetIsChinese || quality < 0.80) return quality;
+        var (needed, translated) = TranslationCoverage.Count(lyrics, TargetLanguage);
+        return needed > 0 ? quality + 0.12 * translated / needed : quality;
+    }
 
     /// <summary>
     /// 서버에 대상 언어 번역본이 생기면 받아 쓴다. 받았으면 true(직접 번역하지 않는다).

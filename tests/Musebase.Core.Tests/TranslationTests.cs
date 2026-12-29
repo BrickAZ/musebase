@@ -55,6 +55,32 @@ public class TranslationServiceTests
     }
 
     [Fact]
+    public async Task Chinese_FillsOnlyMissingLinesAfterExistingChineseTranslations()
+    {
+        var lyrics = Make("Hello", "Good morning", "See you", "♪");
+        lyrics.Lines[0].Attachments["tr"] = "你好";
+        lyrics.Lines[1].Attachments["tr:zh-hant"] = "早安";
+        var translator = new FakeTranslator();
+        var service = new LyricsTranslationService(translator);
+
+        Assert.Equal(1, await service.EnsureTranslatedAsync(lyrics, "ZH"));
+        Assert.Equal(["See you"], translator.LastTexts);
+        Assert.Equal("你好", lyrics.Lines[0].Attachments["tr"]);
+        Assert.Equal("早安", lyrics.Lines[1].Attachments["tr:zh-hant"]);
+        Assert.Equal("ZH:See you", lyrics.Lines[2].Attachments["tr:zh"]);
+    }
+
+    [Fact]
+    public async Task Chinese_DistinguishesChineseLyricsFromJapaneseKanjiLines()
+    {
+        var translator = new FakeTranslator();
+        var service = new LyricsTranslationService(translator);
+        Assert.Equal(0, await service.EnsureTranslatedAsync(Make("繁華是一場夢", "從此別過"), "ZH"));
+        Assert.Equal(2, await service.EnsureTranslatedAsync(Make("昨日", "さようなら"), "ZH"));
+        Assert.Equal(["昨日", "さようなら"], translator.LastTexts);
+    }
+
+    [Fact]
     public async Task CacheOnly_AppliesCache_ButNeverCallsApi()
     {
         var cache = new InMemoryTranslationCache();

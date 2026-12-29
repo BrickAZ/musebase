@@ -61,6 +61,8 @@ public sealed class LyricsTranslationService
         if (_translator is null) return 0;
 
         var tag = LineAttachments.TranslationTag(targetLang.ToLowerInvariant());
+        var chineseTarget = ChineseLyricTranslations.IsChineseTarget(targetLang);
+        var chineseOriginal = chineseTarget && ChineseLyricTranslations.HasChineseOriginal(lyrics);
         var changed = 0;
 
         // 1) 캐시 적용 + 번역 필요 라인 수집 (중복 원문은 한 번만 요청)
@@ -72,6 +74,8 @@ public sealed class LyricsTranslationService
         {
             if (string.IsNullOrWhiteSpace(line.Content)) continue;
             if (line.Attachments[tag] is not null) continue;
+            if (chineseTarget && (!ChineseLyricTranslations.NeedsTranslation(line.Content, chineseOriginal) ||
+                ChineseLyricTranslations.Get(line.Attachments, targetLang) is not null)) continue;
 
             if (stats is not null) stats.LinesNeeded++;
 

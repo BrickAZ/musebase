@@ -23,12 +23,16 @@ public static class TranslationCoverage
     {
         var lang = targetLang.ToLowerInvariant();
         var tag = LineAttachments.TranslationTag(lang);
+        var chineseTarget = ChineseLyricTranslations.IsChineseTarget(lang);
+        var chineseOriginal = chineseTarget && ChineseLyricTranslations.HasChineseOriginal(lyrics);
         int needed = 0, translated = 0;
         foreach (var line in lyrics.Lines)
         {
-            if (!NeedsTranslation(line.Content, lang)) continue;
+            if (chineseTarget ? !ChineseLyricTranslations.NeedsTranslation(line.Content, chineseOriginal)
+                              : !NeedsTranslation(line.Content, lang)) continue;
             needed++;
-            if (line.Attachments[tag] is not null) translated++;
+            if (chineseTarget ? ChineseLyricTranslations.Get(line.Attachments, lang) is not null
+                              : line.Attachments[tag] is not null) translated++;
         }
         return (needed, translated);
     }
