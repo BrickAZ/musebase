@@ -4,19 +4,22 @@ using Velopack.Sources;
 namespace Musebase.Windows.Services;
 
 /// <summary>
-/// Velopack 기반 자동 업데이트. GitHub Releases(countnine/musebase)를 업데이트 소스로 사용한다.
+/// Velopack updates are scoped to the repository that publishes this edition.
 /// 개발/디버그 실행(설치본이 아님)에서는 IsInstalled=false라 조용히 무동작한다.
 /// </summary>
 public sealed class UpdateService
 {
-    // 리포 개명(LyricsX-Windows→musebase) 후 주소. 구 주소는 GitHub 리다이렉트로 계속 동작.
+#if MUSEBASE_ZH
+    public const string RepoUrl = "https://github.com/BrickAZ/musebase";
+#else
     public const string RepoUrl = "https://github.com/countnine/musebase";
+#endif
 
     private readonly UpdateManager? _mgr;
 
     public UpdateService()
     {
-        if (!AppProfile.IsPreview)
+        if (!AppProfile.Standalone)
             _mgr = new UpdateManager(new GithubSource(RepoUrl, accessToken: null, prerelease: false));
     }
 
@@ -39,7 +42,7 @@ public sealed class UpdateService
     /// <summary>업데이트 다운로드 후 적용하고 재시작한다. 이 호출 이후 프로세스는 종료된다.</summary>
     public async Task DownloadAndApplyAsync(UpdateInfo update)
     {
-        if (_mgr is null) throw new InvalidOperationException("Updates are disabled in preview builds.");
+        if (_mgr is null) throw new InvalidOperationException("Updates are disabled in standalone builds.");
         await _mgr.DownloadUpdatesAsync(update).ConfigureAwait(false);
         _mgr.ApplyUpdatesAndRestart(update);
     }

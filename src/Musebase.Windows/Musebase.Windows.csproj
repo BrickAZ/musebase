@@ -23,11 +23,30 @@
     <DefineConstants>$(DefineConstants);MUSEBASE_PREVIEW</DefineConstants>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(MusebasePreview)' == 'true'">
+  <PropertyGroup Condition="'$(MusebaseEdition)' == 'Installed' Or '$(MusebaseEdition)' == 'Portable'">
+    <AssemblyName>Musebase.ZH</AssemblyName>
+    <Product>Musebase 中文增强版</Product>
+    <Company>BrickAZ</Company>
+    <Authors>BrickAZ, countnine and contributors</Authors>
+    <Version>0.24.0</Version>
+    <RepositoryUrl>https://github.com/BrickAZ/musebase</RepositoryUrl>
+    <DefineConstants>$(DefineConstants);MUSEBASE_ZH</DefineConstants>
+    <DefineConstants Condition="'$(MusebaseEdition)' == 'Portable'">$(DefineConstants);MUSEBASE_PORTABLE</DefineConstants>
+    <Product Condition="'$(MusebaseEdition)' == 'Portable'">Musebase 中文增强版 · 便携版</Product>
+  </PropertyGroup>
+  <Target Name="ValidateEdition" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(MusebaseEdition)' != '' And ('$(MusebasePreview)' == 'true' Or ('$(MusebaseEdition)' != 'Installed' And '$(MusebaseEdition)' != 'Portable'))"
+           Text="Choose MusebasePreview or one MusebaseEdition (Installed or Portable)." />
+  </Target>
+  <ItemGroup Condition="'$(MusebaseEdition)' != ''">
+    <Compile Remove="Services\TelemetryClient.cs;TelemetryConsentWindow.cs" />
+    <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MusebasePreview)' == 'true' Or '$(MusebaseEdition)' != ''">
     <EmbeddedResource Include="OpenCC\*.txt" LogicalName="OpenCC.%(Filename)%(Extension)" />
     <None Update="OpenCC\LICENSE;OpenCC\README.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <ItemGroup Condition="'$(MusebasePreview)' != 'true'">
+  <ItemGroup Condition="'$(MusebasePreview)' != 'true' And '$(MusebaseEdition)' == ''">
     <Compile Remove="Services\OpenCcSimplifier.cs" />
   </ItemGroup>
 

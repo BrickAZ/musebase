@@ -75,7 +75,8 @@ public sealed class SettingsWindow : Window
     /// </summary>
     private static List<(string Id, string Label)> BuildPreferredSourceItems(AppSettings settings)
     {
-        var available = AvailableSourcesProvider?.Invoke() ?? Array.Empty<string>();
+        var available = (AvailableSourcesProvider?.Invoke() ?? Array.Empty<string>())
+            .Select(id => MediaSessionPolicy.IsSpotify(id) ? "Spotify.exe" : id).ToArray();
 
         var ids = new List<string>();
         foreach (var id in available)
@@ -255,7 +256,7 @@ public sealed class SettingsWindow : Window
                 Width = 210, HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 2, 0, 10),
             };
-            if (AppProfile.IsPreview)
+            if (AppProfile.Enhanced)
             {
                 general.Children.Add(Header("mini.layout"));
                 general.Children.Add(panelLayout);
@@ -545,6 +546,7 @@ public sealed class SettingsWindow : Window
                 Margin = new Thickness(22, 2, 0, 0),
             });
 
+#if !MUSEBASE_ZH
             // 사용 통계(텔레메트리, ADR-0004) — 토글 즉시 반영(저장 버튼과 무관)
             general.Children.Add(Header("settings.telemetry.header"));
             var telemetryBasicCheck = WrapCheck("telemetry.consent.basic", settings.TelemetryBasicEnabled, new Thickness(0, 2, 0, 0));
@@ -588,6 +590,7 @@ public sealed class SettingsWindow : Window
                     Loc.T("settings.telemetry.header"), MessageBoxButton.OK, MessageBoxImage.Information);
             };
             general.Children.Add(resetIdButton);
+#endif
 
             // ---- 설정 백업 ----
             general.Children.Add(Header("settings.backup.header"));
@@ -824,7 +827,7 @@ public sealed class SettingsWindow : Window
                 settings.LyricsServerEndpoint = string.IsNullOrWhiteSpace(serverEndpointBox.Text) ? null : serverEndpointBox.Text.Trim();
                 settings.LyricsServerToken = string.IsNullOrWhiteSpace(serverTokenBox.Password) ? null : serverTokenBox.Password.Trim();
                 settings.MiniWindowCloseToTray = closeToTrayCheck.IsChecked == true;
-                if (AppProfile.IsPreview) settings.UseWidePanel = panelLayout.SelectedIndex == 0;
+                if (AppProfile.Enhanced) settings.UseWidePanel = panelLayout.SelectedIndex == 0;
                 // 브라우저 디스플레이 포트/LAN (실행 중 변경은 다음 시작부터 적용 — 토글 재시작)
                 if (int.TryParse(browserPortBox.Text.Trim(), out var browserPort) && browserPort is >= 0 and <= 65535)
                     settings.BrowserDisplayPort = browserPort;
@@ -922,9 +925,9 @@ public sealed class SettingsWindow : Window
             return tb;
         }
         about.Children.Add(new TextBlock { Height = 6 });
-        about.Children.Add(LinkRow("about.link.github", "https://github.com/countnine/musebase"));
-        about.Children.Add(LinkRow("about.link.home", "https://countnine.github.io/musebase-home/"));
-        about.Children.Add(LinkRow("about.link.license", "https://github.com/countnine/musebase/blob/master/LICENSE"));
+        about.Children.Add(LinkRow("about.link.github", UpdateService.RepoUrl));
+        about.Children.Add(LinkRow("about.link.home", AppProfile.IsChineseEdition ? UpdateService.RepoUrl + "/releases" : "https://countnine.github.io/musebase-home/"));
+        about.Children.Add(LinkRow("about.link.license", UpdateService.RepoUrl + "/blob/master/LICENSE"));
 
         // 업데이트 확인 버튼 — 트레이 로직 재사용(주입된 경우에만 표시)
         if (_onCheckUpdates is { } check)

@@ -67,7 +67,7 @@ internal sealed class ChineseLyricsDisplay
         return false;
     }
 
-#if MUSEBASE_PREVIEW
+#if MUSEBASE_PREVIEW || MUSEBASE_ZH
     private static string? Simplify(string? text) =>
         string.IsNullOrEmpty(text) ? text : OpenCcSimplifier.Convert(text);
 #else

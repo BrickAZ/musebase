@@ -21,7 +21,7 @@ public static class Loc
     public const string SystemSetting = "system";
 
     /// <summary>번역 기여 안내(GitHub). i18n 카탈로그를 직접 편집·PR하거나 이슈로 제안.</summary>
-    public const string ContributionUrl = "https://github.com/countnine/musebase/blob/master/TRANSLATING.md";
+    public const string ContributionUrl = UpdateService.RepoUrl + "/blob/master/TRANSLATING.md";
 
     /// <summary>지원 언어: 기본 10개 + 오픈소스에서 활발한 언어 9개.</summary>
     public static IReadOnlyList<LanguageOption> SupportedLanguages { get; } = new[]

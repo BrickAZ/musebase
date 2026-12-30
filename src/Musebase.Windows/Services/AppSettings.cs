@@ -41,7 +41,7 @@ public sealed class AppSettings
     public double PanelSize { get; set; } = 360;
 
     // Keep the original square panel's geometry intact across layout switches.
-    public bool UseWidePanel { get; set; } = AppProfile.IsPreview;
+    public bool UseWidePanel { get; set; } = AppProfile.Enhanced;
     public bool WidePanelPinned { get; set; } = true;
     public double WidePanelWidth { get; set; } = 560;
     public double? WidePanelX { get; set; }
@@ -49,7 +49,7 @@ public sealed class AppSettings
 
     // ---- 오버레이 스타일 (#RRGGBB) ----
     public string TextColor { get; set; } = "#FFFFFF";
-    public string KaraokeColor { get; set; } = "#FFEB3B";
+    public string KaraokeColor { get; set; } = AppProfile.IsChineseEdition ? "#38FF80" : "#FFEB3B";
     public string TranslationColor { get; set; } = "#E8E8E8";
     public string OutlineColor { get; set; } = "#000000";
     public double OutlineThickness { get; set; } = 3.0;
@@ -116,7 +116,7 @@ public sealed class AppSettings
     /// **그 앱들만** 재생 소스로 인정한다(Android의 PreferredSources와 같은 의미).
     /// </summary>
     [JsonPropertyName("preferredSources")]
-    public List<string> PreferredSources { get; set; } = new();
+    public List<string> PreferredSources { get; set; } = AppProfile.IsChineseEdition ? ["Spotify.exe"] : [];
 
     // ---- 브라우저 디스플레이 (태블릿/TV 원격 표시, Musebase.Browser 인프로세스 호스팅) ----
 
@@ -124,7 +124,7 @@ public sealed class AppSettings
     public bool BrowserDisplayEnabled { get; set; }
 
     /// <summary>브라우저 디스플레이 리슨 포트(기본 5123).</summary>
-    public int BrowserDisplayPort { get; set; } = AppProfile.IsPreview ? 5124 : 5123;
+    public int BrowserDisplayPort { get; set; } = AppProfile.BrowserPort;
 
     /// <summary>true면 0.0.0.0에 바인딩해 같은 LAN의 다른 기기(태블릿/TV)에서 접속 가능. 기본 localhost 전용.</summary>
     public bool BrowserDisplayLan { get; set; }
@@ -293,7 +293,7 @@ public sealed class AppSettings
     public string TargetLanguage { get; set; } = DefaultTargetLanguage();
 
     /// <summary>UI 표시 언어. "system"이면 시스템 언어를 따르고, 미지원이면 영어로 폴백.</summary>
-    public string UiLanguage { get; set; } = "system";
+    public string UiLanguage { get; set; } = AppProfile.IsChineseEdition ? "zh-Hans" : "system";
 
     [JsonIgnore]
     public string EffectiveTargetLanguage =>
@@ -305,6 +305,7 @@ public sealed class AppSettings
     /// </summary>
     public static string DefaultTargetLanguage()
     {
+        if (AppProfile.IsChineseEdition) return "ZH";
         var c = CultureInfo.CurrentUICulture;
         var two = c.TwoLetterISOLanguageName.ToUpperInvariant();
         return two switch

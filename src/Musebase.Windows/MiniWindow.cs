@@ -505,7 +505,7 @@ public sealed class MiniWindow : Window
     // Both layouts share one taskbar window, overlay and artwork pipeline.
     internal void ApplyLayout()
     {
-        var wide = AppProfile.IsPreview && _settings.UseWidePanel;
+        var wide = AppProfile.Enhanced && _settings.UseWidePanel;
         if (WindowState != WindowState.Normal || (Content != null && wide == _wideActive)) return;
         if (IsLoaded && ActualWidth > 0) SavePlacement();
         _wideActive = wide;

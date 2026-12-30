@@ -17,29 +17,49 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        if (!AppProfile.IsPreview)
+        if (!AppProfile.Standalone)
         {
             // Velopack: 설치/업데이트/제거 훅 처리. 반드시 다른 앱 로직보다 먼저 실행해야 한다.
             VelopackApp.Build().Run();
 
             // 개명(LyricsX→Musebase) 데이터 이전 — 설정/캐시/로그를 읽기 전에 수행해야 한다.
-            MigrateLegacyAppData();
+            if (!AppProfile.IsChineseEdition) MigrateLegacyAppData();
         }
 
         // 작업표시줄 우클릭(점프 목록)은 **새 프로세스**를 인자와 함께 띄운다. 이미 돌고 있으면
         // 그 명령만 넘기고 이 프로세스는 끝낸다 — 그러지 않으면 앱이 두 개가 된다.
-        var command = TaskbarCommands.ParseCommand(args) ?? (AppProfile.IsPreview ? TaskbarCommands.Panel : null);
+        var command = TaskbarCommands.ParseCommand(args) ?? (AppProfile.Enhanced ? TaskbarCommands.Panel : null);
         if (!TaskbarCommands.ClaimInstance(command)) return;
-        Directory.CreateDirectory(AppProfile.DataDirectory);
+        try
+        {
+            Directory.CreateDirectory(AppProfile.DataDirectory);
+            if (AppProfile.IsPortable)
+            {
+                var probe = Path.Combine(AppProfile.DataDirectory, Path.GetRandomFileName());
+                using var file = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+            }
+        }
+        catch (Exception ex) when (AppProfile.IsPortable && ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show("无法写入便携版的 Profile 文件夹。请把整个 ZIP 解压到可写目录后再启动。",
+                "Musebase 中文增强版", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Startup += async (_, _) =>
         {
             var settings = AppSettings.Load();
             Loc.Initialize(settings.UiLanguage); // UI 다국어: 창 생성 전에 언어 확정
-            var nowPlaying = await NowPlayingService.CreateAsync();
+            var demo = args.Contains("--demo");
+            var nowPlaying = demo ? new NowPlayingService() : await NowPlayingService.CreateAsync();
             var fillerSource = new FillerAwareNowPlaying(nowPlaying);
 
+#if MUSEBASE_ZH
+            // No usage statistics or uploads to upstream, even with imported settings.
+            var telemetry = NoopTelemetry.Instance;
+            static void CountFeature(string _) { }
+#else
             // ---- 텔레메트리(익명 옵트인, ADR-0004) ----
             // 동의가 꺼져 있으면 Track이 즉시 무시(수집 자체 안 함). 큐·업로드는 클라이언트가 관리.
             var telemetry = new TelemetryClient(settings, Log.Write, appSessionProps: () =>
@@ -53,6 +73,7 @@ internal static class Program
                     ["osVersion"] = Environment.OSVersion.Version.Build >= 22000 ? "Windows 11" : "Windows 10",
                 });
             telemetry.StartUploader();
+            void CountFeature(string name) => telemetry.CountFeature(name);
 
             // 비처리 예외 → error 이벤트(kind/frame/fatal만 — 메시지 본문·경로 금지)
             app.DispatcherUnhandledException += (_, e) =>
@@ -66,7 +87,7 @@ internal static class Program
                 telemetry.FlushPendingToDisk();
             };
 
-            // 재생 소스 앱 통계는 코디네이터(엔진 계측)가 발화하고, 클라이언트가 appId별 하루 1회로 디바운스한다.
+#endif
 
             // 번역: SQLite 라인 캐시 + 레지스트리에서 선택된 엔진(키 없으면 무키 무료로 폴백)
             var cacheDb = Path.Combine(AppProfile.DataDirectory, "translations.db");
@@ -147,7 +168,7 @@ internal static class Program
                 telemetry: telemetry, // 엔진 계측(lyrics_search/translation/wrong_lyrics/…) 활성화
                 onTranslationFailure: OnTranslationFailure); // 번역 실패 로깅·힌트
 
-#if MUSEBASE_PREVIEW
+#if MUSEBASE_PREVIEW || MUSEBASE_ZH
             var matcher = new Musebase.Core.Search.LyricsMatchPolicy(OpenCcSimplifier.Convert);
             matcher.LoadProfile(AppProfile.DataDirectory, Log.Write);
             coordinator.IsSpotifySource = MediaSessionPolicy.IsSpotify;
@@ -197,7 +218,7 @@ internal static class Program
             SettingsWindow.AvailableSourcesProvider = nowPlaying.GetAvailableSources;
 
             // 일시정지 중 오버레이 자동 숨김 (--demo에서는 재생 상태가 없으므로 제외)
-            if (!args.Contains("--demo"))
+            if (!demo)
             {
                 overlay.SetPausedSuppressed(!fillerSource.IsPlaying);
                 fillerSource.IsPlayingChanged += _ =>
@@ -292,7 +313,7 @@ internal static class Program
                 var missing = settings.PreferredSources
                     .Concat(string.Equals(mode, "auto", StringComparison.OrdinalIgnoreCase) ? [] : new[] { mode })
                     .Where(id => !string.IsNullOrWhiteSpace(id)
-                                 && !sources.Contains(id, StringComparer.OrdinalIgnoreCase))
+                                 && !sources.Any(source => MediaSessionPolicy.Matches(source, id)))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
                 foreach (var id in missing)
@@ -334,19 +355,19 @@ internal static class Program
             // ---- 트레이·미니창 공유 동작(중복 구현 방지: 같은 로컬 함수를 호출) ----
             LyricsEditorWindow? editorWindow = null;
             MeaningWindow? meaningWindow = null;
-            void MediaPrevious() { telemetry.CountFeature("mediaControls"); _ = nowPlaying.SkipPreviousAsync(); }
-            void MediaPlayPause() { telemetry.CountFeature("mediaControls"); _ = nowPlaying.TogglePlayPauseAsync(); }
-            void MediaNext() { telemetry.CountFeature("mediaControls"); _ = nowPlaying.SkipNextAsync(); }
+            void MediaPrevious() { CountFeature("mediaControls"); _ = nowPlaying.SkipPreviousAsync(); }
+            void MediaPlayPause() { CountFeature("mediaControls"); _ = nowPlaying.TogglePlayPauseAsync(); }
+            void MediaNext() { CountFeature("mediaControls"); _ = nowPlaying.SkipNextAsync(); }
             bool HasLyrics() => coordinator.CurrentLyrics is not null && coordinator.CurrentTrack is not null;
             void OpenSearch()
             {
-                telemetry.CountFeature("search");
+                CountFeature("search");
                 new SearchWindow(coordinator, settings).Show();
             }
             void OpenLyricsEditor()
             {
                 if (coordinator.CurrentLyrics is not { } lyrics || coordinator.CurrentTrack is not { } track) return;
-                telemetry.CountFeature("edit");
+                CountFeature("edit");
                 if (editorWindow is { IsLoaded: true })
                 {
                     editorWindow.Activate();
@@ -368,7 +389,7 @@ internal static class Program
             void OpenMeaning()
             {
                 if (coordinator.CurrentTrack is null) return;
-                telemetry.CountFeature("meaning");
+                CountFeature("meaning");
                 if (meaningWindow is { IsLoaded: true })
                 {
                     meaningWindow.Activate();
@@ -396,7 +417,7 @@ internal static class Program
                     FileName = SanitizeFileName($"{track.Artist} - {track.Title}") + ".lrc",
                 };
                 if (dialog.ShowDialog() != true) return;
-                telemetry.CountFeature("export");
+                CountFeature("export");
                 try
                 {
                     // 이중언어: [mm:ss.xx]원문【번역】 (표준 플레이어 호환).
@@ -528,7 +549,7 @@ internal static class Program
                     LyricsEngineFactory.ApplyServer(coordinator, CurrentConfig(), Log.Write);
                     PublishBrowserDisplay(coordinator.CurrentState);
                 },
-                onCheckUpdates: AppProfile.IsPreview ? null : () => _ = RunUpdateCheckAsync(userInitiated: true));
+                onCheckUpdates: AppProfile.Standalone ? null : () => _ = RunUpdateCheckAsync(userInitiated: true));
                 settingsWindow.Show();
             }
             settingsItem.Click += (_, _) => OpenSettings();
@@ -552,7 +573,7 @@ internal static class Program
                 overlay.ReviveVisible();
                 // 되살리기는 "사용자 숨김"만 푼다 — 일시정지 중이면 여전히 숨어 있어야 하므로
                 // 지금 재생 상태를 다시 알려 준다(그 판단은 오버레이가 한다).
-                if (!args.Contains("--demo")) overlay.SetPausedSuppressed(!nowPlaying.IsPlaying);
+                if (!demo) overlay.SetPausedSuppressed(!nowPlaying.IsPlaying);
                 settings.OverlayVisible = true;
                 settings.Save();
                 overlayToggle.IsChecked = true;
@@ -601,7 +622,7 @@ internal static class Program
                         UseSimplifiedChinese: () => Loc.CurrentCode == "zh-Hans"));
                     coordinator.StateChanged += PublishBrowserDisplay; // 표시 상태 방송 연결
                     PublishBrowserDisplay(coordinator.CurrentState);    // 접속 전이라도 현재 상태 1회 반영
-                    telemetry.CountFeature("browserDisplay");
+                    CountFeature("browserDisplay");
 
                     var url = BrowserDisplayUrl(browserServer);
                     settings.BrowserDisplayEnabled = true;
@@ -680,7 +701,7 @@ internal static class Program
 
             void AdjustOffset(double? delta)
             {
-                telemetry.CountFeature("offset");
+                CountFeature("offset");
                 coordinator.ManualOffsetSeconds = delta is { } d ? coordinator.ManualOffsetSeconds + d : 0;
                 settings.ManualOffsetSeconds = coordinator.ManualOffsetSeconds;
                 settings.Save();
@@ -721,7 +742,7 @@ internal static class Program
             menu.Items.Add(offsetMinus);
             menu.Items.Add(offsetReset);
             menu.Items.Add(new Separator());
-            if (!AppProfile.IsPreview)
+            if (!AppProfile.Standalone)
             {
                 menu.Items.Add(startupToggle);
                 menu.Items.Add(updateItem);
@@ -737,7 +758,7 @@ internal static class Program
                 ToolTipText = AppProfile.Label(Loc.T("tray.tooltip.version", ("version", updater.CurrentVersion.ToString()))),
                 ContextMenu = menu,
             };
-            if (AppProfile.IsPreview) tray.CustomName = AppProfile.Id;
+            if (AppProfile.Enhanced) tray.CustomName = AppProfile.Id;
             // H.NotifyIcon 2.x는 명시적 생성이 필요할 수 있다 (없으면 아이콘 미표시)
             try
             {
@@ -859,7 +880,9 @@ internal static class Program
                 }
                 tray.Dispose();
                 appIcon.Dispose();
-                telemetry.Dispose(); // 세션 feature_use 카운터를 큐로 보존(다음 실행에서 업로드)
+#if !MUSEBASE_ZH
+                telemetry.Dispose();
+#endif
                 settings.Save();
             };
 
@@ -880,7 +903,7 @@ internal static class Program
         LyricsStatusKind.Cache => Loc.T("status.short.cache", ("service", s.Service ?? "")),
         LyricsStatusKind.Searching => Loc.T("status.short.searching"),
         LyricsStatusKind.Found => Loc.T("status.short.found", ("service", s.Service ?? ""), ("quality", (s.Quality ?? 0).ToString("0.00"))),
-        LyricsStatusKind.NotFound => Loc.T(AppProfile.IsPreview ? "search.noReliableMatch" : "status.short.notFound"),
+        LyricsStatusKind.NotFound => Loc.T(AppProfile.Enhanced ? "search.noReliableMatch" : "status.short.notFound"),
         LyricsStatusKind.Wrong => Loc.T("status.short.wrong"),
         LyricsStatusKind.Manual => Loc.T("status.short.manual", ("service", s.Service ?? "")),
         LyricsStatusKind.Edited => Loc.T("status.short.edited"),
@@ -1004,24 +1027,20 @@ internal static class Program
             coordinator.LineProgressChanged += overlay.SetProgress;
 
             // --demo: 내장 데모 가사를 3초 주기로 순환 (오버레이 검증/시연용, SMTC 불필요)
-            if (args.Contains("--demo"))
+            if (demo)
             {
                 overlay.SetUserVisible(true);
 
-                // 제어판도 함께 채운다 — 이 플래그는 화면을 눈으로 검증하라고 있는 것인데
-                // 지금까지 오버레이만 다뤄, 긴 제목이 어떻게 접히는지 볼 방법이 없었다.
-                miniWindow?.SetTrack(
-                    "Everything In Its Right Place - 2016 Remaster Extended Version",
-                    "Radiohead & The London Contemporary Orchestra");
-                miniWindow?.SetStatus(Loc.T("status.short.searching"));
+                miniWindow?.SetTrack("Window Seat", "June Arcade");
+                miniWindow?.SetStatus(Loc.T("tray.overlay.show"));
 
                 var demoLines = new (string Content, string Translation)[]
                 {
-                    ("沈むように溶けてゆくように", "가라앉듯이 녹아내리듯이"),
-                    ("二人だけの空が広がる夜に", "둘만의 하늘이 펼쳐지는 밤에"),
-                    ("「さよなら」だけだった", "「안녕」뿐이었어"),
+                    ("The coast comes into view", "海岸线渐渐浮现"),
+                    ("The lighthouse blinks twice", "远处的灯塔闪了两下"),
+                    ("I wave back through the glass", "我隔着车窗，向它挥了挥手"),
                 };
-                var demoIndex = 0;
+                var demoIndex = -1;
                 var started = DateTime.Now;
                 var demoTimer = new System.Windows.Threading.DispatcherTimer
                 {
@@ -1075,19 +1094,21 @@ internal static class Program
             }
             Loc.CultureChanged += ApplyMenuText;
 
-            coordinator.Start(); // 배선 완료 후 시작 (캐시/번역/상태 이벤트 유효)
+            if (!demo) coordinator.Start();
             Log.Write($"=== {AppProfile.Id} 시작 ===");
 
             // 브라우저 디스플레이 자동 시작(설정 켜짐 시). 실패해도 앱 다른 기능엔 영향 없음.
             if (settings.BrowserDisplayEnabled)
                 _ = StartBrowserDisplayAsync(userInitiated: false);
 
+#if !MUSEBASE_ZH
             // 텔레메트리 동의 다이얼로그(최초 1회, 기본 모두 꺼짐 = 미수집)
             if (!settings.TelemetryConsentAsked)
                 new TelemetryConsentWindow(settings).Show();
+#endif
 
             // 시작 시 백그라운드 업데이트 확인(비침습: 발견 시 트레이 메뉴 라벨만 갱신)
-            if (!AppProfile.IsPreview) _ = RunUpdateCheckAsync(userInitiated: false);
+            if (!AppProfile.Standalone && !demo) _ = RunUpdateCheckAsync(userInitiated: false);
         };
         app.Run();
     }

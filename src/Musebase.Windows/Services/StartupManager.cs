@@ -9,21 +9,22 @@ namespace Musebase.Windows.Services;
 public static class StartupManager
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "Musebase";
+    private const string ValueName = AppProfile.Id;
     private const string LegacyValueName = "LyricsX"; // 개명 전 항목 — 설정 변경 시 정리
 
     public static bool IsEnabled()
     {
-        if (AppProfile.IsPreview) return false;
+        if (AppProfile.Standalone) return false;
         using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath);
         return key?.GetValue(ValueName) is string;
     }
 
     public static void SetEnabled(bool enabled)
     {
-        if (AppProfile.IsPreview) return;
+        if (AppProfile.Standalone) return;
         using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath);
-        key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
+        if (!AppProfile.IsChineseEdition)
+            key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
         if (enabled)
         {
             var exePath = Environment.ProcessPath
