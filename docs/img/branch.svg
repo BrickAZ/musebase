@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="124" height="24" viewBox="0 0 124 24" role="img" aria-label="personal 0.23.1">
+  <title>personal 0.23.1</title>
+  <clipPath id="end"><rect width="124" height="24" rx="5"/></clipPath>
+  <g clip-path="url(#end)">
+    <path fill="#163853" d="M0 0h68v24H0z"/>
+    <path fill="#FFD167" d="M68 0H124v24H68z"/>
+  </g>
+  <g font-family="Segoe UI,DejaVu Sans,sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+    <text x="34" y="16.2" fill="#fffaf1">personal</text>
+    <text x="96" y="16.2" fill="#102c43">0.23.1</text>
+  </g>
+</svg>

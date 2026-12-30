@@ -1,24 +1,43 @@
 <div align="center">
 
-<img src="docs/img/icon.png" width="88" alt="Musebase logo">
+<a href="README.md">简体中文</a>　·　<b>English</b>　·　<a href="README.ko.md">한국어</a>
 
-<h1>Musebase for Windows</h1>
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/compare.webp">
+  <img src="docs/img/demo.gif" width="100%" alt="Musebase showing a line by Lo Ta-yu in Traditional and Simplified Chinese">
+</picture>
 
-<b>Real-time, bilingual lyrics on your Windows desktop.</b>
+<p>
+  <a href="https://github.com/BrickAZ/musebase/tree/personal"><img src="docs/img/branch.svg" alt="Source branch · personal 0.23.1"></a>
+  <img src="docs/img/windows.svg" alt="Windows 10 version 2004 or later and Windows 11">
+  <a href="LICENSE"><img src="docs/img/license.svg" alt="MPL 2.0"></a>
+</p>
 
-<i>Formerly known as <b>LyricsX for Windows</b>.</i>
-
-<a href="README.md">简体中文</a> · <b>English</b> · <a href="README.ko.md">한국어</a>
-
-<img src="docs/img/demo.gif" width="480" alt="Musebase demo">
-
-<a href="https://github.com/BrickAZ/musebase/tree/personal"><b>Chinese fork (source)</b></a> · <a href="https://github.com/countnine/musebase/releases/latest"><b>Download upstream</b></a> · <a href="https://countnine.github.io/musebase-home/">Upstream demo</a>
+<a href="#build-the-fork"><b>Build the fork</b></a>　·　<a href="#download--install">Upstream download</a>　·　<a href="docs/img/compare.webp">Still image</a>
 
 </div>
 
+# Musebase for Windows
+
+This fork of [countnine/musebase](https://github.com/countnine/musebase) adds a more complete Simplified Chinese interface, prefers existing Chinese translations and can display Traditional Chinese lyrics in Simplified Chinese without changing the saved lyrics.
+
+The animation uses a short line from Lo Ta-yu’s *你的样子*. The Windows app renders both versions. The switch and gold highlights illustrate the five characters that change. See the [translation settings](docs/img/translation.png) and [appearance settings](docs/img/appearance.png).
+
+## Build the fork
+
+The [personal branch](https://github.com/BrickAZ/musebase/tree/personal) contains the Chinese enhancements. To run it on Windows with Git and the .NET 8 SDK, open PowerShell and run the following commands.
+
+```powershell
+git clone --branch personal --single-branch https://github.com/BrickAZ/musebase.git
+cd musebase
+dotnet run --project src/Musebase.Windows
+```
+
+## How it works
+
 Musebase automatically finds the lyrics of the song you're playing, syncs them line-by-line
 (and word-by-word), and shows the **original text with its translation** as a transparent
-desktop overlay. It's a Windows-native rewrite of the macOS app
+desktop overlay. Formerly called **LyricsX for Windows**, it’s a Windows-native rewrite of the macOS app
 [LyricsX](https://github.com/ddddxxx/LyricsX).
 
 ## Features

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="74" height="24" viewBox="0 0 74 24" role="img" aria-label="MPL 2.0">
+  <title>MPL 2.0</title>
+  <clipPath id="end"><rect width="74" height="24" rx="5"/></clipPath>
+  <g clip-path="url(#end)">
+    <path fill="#163853" d="M0 0h38v24H0z"/>
+    <path fill="#E4ECF2" d="M38 0H74v24H38z"/>
+  </g>
+  <g font-family="Segoe UI,DejaVu Sans,sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+    <text x="19" y="16.2" fill="#fffaf1">MPL</text>
+    <text x="56" y="16.2" fill="#102c43">2.0</text>
+  </g>
+</svg>

@@ -1,22 +1,41 @@
 <div align="center">
 
-<img src="docs/img/icon.png" width="88" alt="Musebase 로고">
+<a href="README.md">简体中文</a>　·　<a href="README.en.md">English</a>　·　<b>한국어</b>
 
-<h1>Musebase for Windows</h1>
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/compare.webp">
+  <img src="docs/img/demo.gif" width="100%" alt="Musebase에서 뤄다유의 노래 가사를 번체에서 간체로 바꾸는 모습">
+</picture>
 
-<b>Windows 데스크톱에 실시간 이중언어 가사를.</b>
+<p>
+  <a href="https://github.com/BrickAZ/musebase/tree/personal"><img src="docs/img/branch.svg" alt="소스 코드 · personal 0.23.1"></a>
+  <img src="docs/img/windows.svg" alt="Windows 10 버전 2004 이상 및 Windows 11">
+  <a href="LICENSE"><img src="docs/img/license.svg" alt="MPL 2.0"></a>
+</p>
 
-<i>구 <b>LyricsX for Windows</b>에서 이름을 바꿨습니다.</i>
-
-<a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <b>한국어</b>
-
-<img src="docs/img/demo.gif" width="480" alt="Musebase 데모">
-
-<a href="https://github.com/BrickAZ/musebase/tree/personal"><b>중국어 개선판 소스 코드</b></a> · <a href="https://github.com/countnine/musebase/releases/latest"><b>원본 다운로드</b></a> · <a href="https://countnine.github.io/musebase-home/">원본 데모</a>
+<a href="#중국어-개선판-빌드"><b>중국어 개선판 빌드</b></a>　·　<a href="#다운로드--설치">원본 다운로드</a>　·　<a href="docs/img/compare.webp">정지 화면</a>
 
 </div>
 
-Musebase는 재생 중인 곡의 가사를 자동으로 찾아 줄 단위(그리고 글자 단위)로 동기화하고,
+# Musebase for Windows
+
+[countnine/musebase](https://github.com/countnine/musebase)를 기반으로 중국어 간체 UI를 보완한 버전입니다. 기존 중국어 번역을 우선 사용하며, 저장된 가사를 수정하지 않고 번체를 간체로 표시할 수 있습니다.
+
+위 애니메이션은 뤄다유의 〈你的样子〉 중 한 구절을 사용했습니다. 변환 전후의 가사는 Windows 앱의 실제 표시 기능으로 그렸으며, 스위치와 금색 강조는 달라지는 다섯 글자를 보여 주기 위해 덧붙였습니다. [번역 설정](docs/img/translation.png) · [화면 설정](docs/img/appearance.png)
+
+## 중국어 개선판 빌드
+
+중국어 개선 사항은 [personal 브랜치](https://github.com/BrickAZ/musebase/tree/personal)에 있습니다. Windows에 Git과 .NET 8 SDK를 설치한 뒤 PowerShell에서 다음 명령을 실행하세요.
+
+```powershell
+git clone --branch personal --single-branch https://github.com/BrickAZ/musebase.git
+cd musebase
+dotnet run --project src/Musebase.Windows
+```
+
+## 작동 방식
+
+Musebase(구 LyricsX for Windows)는 재생 중인 곡의 가사를 자동으로 찾아 줄 단위(그리고 글자 단위)로 동기화하고,
 **원문과 번역을 함께** 투명한 데스크톱 오버레이로 보여줍니다. macOS 앱
 [LyricsX](https://github.com/ddddxxx/LyricsX)의 Windows 네이티브 재작성판입니다.
 
