@@ -322,6 +322,69 @@ public class ChineseMatchTests
         Assert.Equal(LyricsStatusKind.HiddenByUser, engine.CurrentStatus!.Kind);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IndependentSourceCanFixTextButNeverSuppliesTheClock(bool primaryFirst)
+    {
+        var track = new TrackInfo("测试歌", "测试歌手", "原版", TimeSpan.FromSeconds(180), "Spotify.exe");
+        var primary = Lyrics.Parse("""
+            [ti:测试歌]
+            [ar:测试歌手]
+            [al:原版]
+            [length:180]
+            [offset:175]
+            [00:16.930] 象那座孤單的小橋
+            [00:16.930][tr:en]A lonely bridge
+            [00:16.930][tt]<0,0><910,3><2000,9>
+            [00:33.030]就象清晨，飘来的云
+            """)!;
+        primary.Metadata.ServiceName = "LRCLIB";
+        var other = Lyrics.Parse("""
+            [ti:測試歌]
+            [ar:測試歌手]
+            [length:181]
+            [00:15.800]像那座孤单的
+            [00:17.900]小桥
+            [00:31.990]就像清晨飄來的雲
+            """)!;
+        other.Metadata.ServiceName = "Kugou";
+        var provider = primaryFirst ? new Provider(primary, other) : new Provider(other, primary);
+        var expected = primary.ToString().Replace("象那", "像那").Replace("就象", "就像");
+        using var cache = new LyricsCacheStore(":memory:");
+        using var engine = Make(track, cache, provider);
+        engine.Start();
+        await provider.Saved.Task.WaitAsync(TimeSpan.FromSeconds(4));
+        Assert.Equal(expected, engine.CurrentLyrics!.ToString());
+        var saved = cache.GetByKey(engine.RecordingKey(track))!;
+        Assert.Equal("LRCLIB", saved.Metadata.ServiceName);
+        Assert.Equal(expected, saved.ToString());
+        Assert.Equal(16.93, saved.Lines[0].Position, 3);
+        Assert.Equal(33.03, saved.Lines[1].Position, 3);
+        Assert.Equal(175, saved.Offset);
+        Assert.Equal(3, other.Lines.Count);
+    }
+
+    [Fact]
+    public async Task BadArtistVersionOrTimingCannotVote()
+    {
+        var track = new TrackInfo("测试歌", "歌手", "原版", TimeSpan.FromSeconds(180), "Spotify.exe");
+        var primary = Song(track.Title, track.Artist, track.Album);
+        primary.Lines[0].Content = "就象雨后的天空";
+        var wrong = new[] { Song("测试歌", "别人"), Song("测试歌 - Live", "歌手"), Song("测试歌", "歌手", duration: 230) };
+        foreach (var item in wrong)
+        {
+            item.Metadata.ServiceName = "NetEase";
+            item.Lines[0].Content = "就像雨后的天空";
+        }
+        using var cache = new LyricsCacheStore(":memory:");
+        var provider = new Provider([primary, .. wrong]);
+        using var engine = Make(track, cache, provider);
+        engine.Start();
+        await provider.Saved.Task.WaitAsync(TimeSpan.FromSeconds(4));
+        Assert.Equal("就象雨后的天空", engine.CurrentLyrics!.Lines[0].Content);
+    }
+
     private static LyricsCoordinator Make(TrackInfo track, LyricsCacheStore cache, Provider provider) =>
         new(new Source(track), new Dispatcher(), new LyricsSearchService(provider))
         {

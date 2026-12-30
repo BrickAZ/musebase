@@ -378,6 +378,9 @@ public sealed class LyricsCoordinator : IDisposable
             var instrumentalTitle = InstrumentalTitle.Looks(track.Title);
             var skippedVocal = 0;
             var bestScore = double.NegativeInfinity;
+            // Only the preview opts into recording-aware matching. Reuse its
+            // accepted results without delaying the first line or fetching again.
+            List<Lyrics>? matched = MatchPolicy != null && !string.IsNullOrWhiteSpace(track.Artist) ? [] : null;
 
             // 첫 결과 우선 표시 후 더 좋은 후보로 교체 (지연 체감 최소화)
             await foreach (var lyrics in _search.SearchAsync(request, cts.Token, diagnostics))
@@ -389,6 +392,7 @@ public sealed class LyricsCoordinator : IDisposable
                     continue;
                 }
                 if (MatchScore(track, lyrics, "search") is not double score) continue;
+                matched?.Add(lyrics);
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -405,6 +409,15 @@ public sealed class LyricsCoordinator : IDisposable
 
             // 검색 1회 완료 — 트랙이 교체됐으면(취소) 발화하지 않는다
             if (cts.IsCancellationRequested) return;
+            if (matched is { Count: > 1 } && MatchPolicy is { } policy && CurrentLyrics is { } selected)
+            {
+                int corrections = policy.ProofreadChinese(selected, matched);
+                if (corrections > 0)
+                {
+                    RefreshCurrentLine();
+                    Log?.Invoke($"[proofread] {selected.Metadata.ServiceName}: {corrections} character(s) corrected");
+                }
+            }
             TrackLyricsSearch(request, diagnostics);
 
             // 양보: 저쪽 기기가 번역본을 올릴 시간을 잠깐 준다. 원문은 이미 화면에 있으므로
