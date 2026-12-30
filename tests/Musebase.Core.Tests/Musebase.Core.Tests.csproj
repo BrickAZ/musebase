@@ -24,6 +24,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\Musebase.Windows\Services\MediaSessionPolicy.cs" Link="Windows\MediaSessionPolicy.cs" />
     <Compile Include="..\..\src\Musebase.Windows\Services\PlaybackTimeline.cs" Link="Windows\PlaybackTimeline.cs" />
+    <Compile Include="..\..\src\Musebase.Windows\Services\PanelGeometry.cs" Link="Windows\PanelGeometry.cs" />
   </ItemGroup>
 
   <!-- Exercise the preview display path in CI without opening WPF windows. -->

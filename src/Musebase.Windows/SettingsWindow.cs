@@ -247,6 +247,20 @@ public sealed class SettingsWindow : Window
             general.Children.Add(Header("settings.language.header"));
             general.Children.Add(uiLangBox);
 
+            var panelLayout = new ComboBox
+            {
+                Name = "MiniPlayerLayout",
+                ItemsSource = new[] { Loc.T("mini.layout.wide"), Loc.T("mini.layout.square") },
+                SelectedIndex = settings.UseWidePanel ? 0 : 1,
+                Width = 210, HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 2, 0, 10),
+            };
+            if (AppProfile.IsPreview)
+            {
+                general.Children.Add(Header("mini.layout"));
+                general.Children.Add(panelLayout);
+            }
+
             // 미니창 닫기(X) 동작: 켜면 트레이로 숨김(작업표시줄에서 사라짐), 꺼짐(기본)=최소화 상주.
             var closeToTrayCheck = WrapCheck("settings.mini.closeToTray", settings.MiniWindowCloseToTray, new Thickness(0, 0, 0, 10));
             general.Children.Add(closeToTrayCheck);
@@ -810,6 +824,7 @@ public sealed class SettingsWindow : Window
                 settings.LyricsServerEndpoint = string.IsNullOrWhiteSpace(serverEndpointBox.Text) ? null : serverEndpointBox.Text.Trim();
                 settings.LyricsServerToken = string.IsNullOrWhiteSpace(serverTokenBox.Password) ? null : serverTokenBox.Password.Trim();
                 settings.MiniWindowCloseToTray = closeToTrayCheck.IsChecked == true;
+                if (AppProfile.IsPreview) settings.UseWidePanel = panelLayout.SelectedIndex == 0;
                 // 브라우저 디스플레이 포트/LAN (실행 중 변경은 다음 시작부터 적용 — 토글 재시작)
                 if (int.TryParse(browserPortBox.Text.Trim(), out var browserPort) && browserPort is >= 0 and <= 65535)
                     settings.BrowserDisplayPort = browserPort;

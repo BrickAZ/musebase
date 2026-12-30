@@ -13,7 +13,7 @@ namespace Musebase.Windows.Services;
 /// 이벤트는 임의 스레드에서 발생하므로 구독자가 UI 마샬링을 책임진다.
 /// (TrackInfo/PlaybackControls 계약은 Musebase.Engine에 있다)
 /// </summary>
-public sealed class NowPlayingService : INowPlayingSource, IDisposable
+public sealed partial class NowPlayingService : INowPlayingSource, IDisposable
 {
     private SessionManager? _manager;
     private Session? _session;

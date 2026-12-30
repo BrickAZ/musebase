@@ -40,6 +40,13 @@ public sealed class AppSettings
     /// <summary>정사각이라 한 변만 저장한다.</summary>
     public double PanelSize { get; set; } = 360;
 
+    // Keep the original square panel's geometry intact across layout switches.
+    public bool UseWidePanel { get; set; } = AppProfile.IsPreview;
+    public bool WidePanelPinned { get; set; } = true;
+    public double WidePanelWidth { get; set; } = 560;
+    public double? WidePanelX { get; set; }
+    public double? WidePanelY { get; set; }
+
     // ---- 오버레이 스타일 (#RRGGBB) ----
     public string TextColor { get; set; } = "#FFFFFF";
     public string KaraokeColor { get; set; } = "#FFEB3B";
@@ -390,6 +397,7 @@ public sealed class AppSettings
     {
         nameof(TelemetryClientId),
         nameof(OverlayX), nameof(OverlayY), nameof(PanelX), nameof(PanelY),
+        nameof(WidePanelX), nameof(WidePanelY),
         nameof(DeeplApiKey), nameof(DeeplApiKeyEncrypted),
         nameof(GoogleApiKey), nameof(GoogleApiKeyEncrypted),
         nameof(LibreTranslateApiKey), nameof(LibreTranslateApiKeyEncrypted),

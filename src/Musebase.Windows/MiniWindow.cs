@@ -57,13 +57,17 @@ public sealed record MiniWindowActions(
     Func<string?>? ServerEndpoint = null,
     // 연주곡 표시: 지금 상태(곡이 없으면 null)와 토글
     Func<bool?>? InstrumentalState = null,
-    Action? ToggleInstrumental = null);
+    Action? ToggleInstrumental = null)
+{
+    internal Func<PanelPlayback?>? ReadPanelPlayback { get; init; }
+}
 
 /// <summary>
 /// 작업표시줄에 상주하는 컨트롤 허브. 오버레이가 숨겨져도(사용자 숨김·일시정지·가림방지)
 /// 여기서 항상 되살릴 수 있는 손잡이 역할을 하며, 트레이 없이도 기본 기능을 쓸 수 있다.
 ///
-/// <b>창 전체가 앨범 커버다.</b> 평소에는 커버와 곡명만 보이고, 마우스를 올리면 컨트롤이
+/// The Preview horizontal layout keeps transport controls beside the album cover.
+/// <b>정사각형 모드는 창 전체가 앨범 커버다.</b> 평소에는 커버와 곡명만 보이고, 마우스를 올리면 컨트롤이
 /// 커버 위에 뜬다(lofi 플레이어와 같은 형태). 늘 띄워 두는 창이라 가만히 있을 때 조용한 쪽이
 /// 낫고, 조작은 어차피 마우스를 올린 뒤에 한다.
 ///
@@ -75,14 +79,9 @@ public sealed record MiniWindowActions(
 /// </summary>
 public sealed class MiniWindow : Window
 {
-    /// <summary>시작 크기. 커버는 정사각이라 창 한 변이 곧 커버 한 변이다.</summary>
-    private const double ArtSize = 360;
-
-    /// <summary>이보다 작아지면 버튼 줄이 접혀 쓸 수 없다(실측으로 잡은 하한).</summary>
-    private const double MinSize = 260;
-
-    /// <summary>이보다 커지면 늘 띄워 두는 창으로서 자리를 너무 차지한다.</summary>
-    private const double MaxSize = 600;
+    private readonly Grid _square;
+    private WidePlayer? _wide;
+    private bool _wideActive;
 
     private static readonly Color Ink = Color.FromRgb(0xE7, 0xEA, 0xF0);
     private static readonly Color Dim = Color.FromRgb(0x8A, 0x93, 0xA2);
@@ -178,15 +177,10 @@ public sealed class MiniWindow : Window
             CornerRadius = new CornerRadius(0),
             UseAeroCaptionButtons = false,
         });
-        MinWidth = MinHeight = MinSize;
-        MaxWidth = MaxHeight = MaxSize;
-        Width = Height = Math.Clamp(settings.PanelSize, MinSize, MaxSize);
-        Topmost = true;             // 가사창과 같이 쓰는 창이라 뒤로 숨으면 쓸모가 없다
         ShowInTaskbar = true;
         // 위치는 직접 정한다 — CenterScreen은 매번 화면 한가운데로 되돌리고,
         // 작업영역이 아니라 화면 전체를 기준으로 잡아 작업표시줄을 고려하지 않는다.
         WindowStartupLocation = WindowStartupLocation.Manual;
-        RestorePlacement();
         Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x0E, 0x13));
 
         if (appIcon is not null)
@@ -418,7 +412,13 @@ public sealed class MiniWindow : Window
         root.Children.Add(_cover);
         root.Children.Add(_rest);
         root.Children.Add(_veil);
-        Content = root;
+        _square = root;
+        ApplyLayout();
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Normal) ApplyLayout();
+            _wide?.UpdateTimer();
+        };
 
         // 창을 키우면 제목이 더 큰 글꼴로 돌아갈 수 있다(줄이기만 하고 끝나면 안 된다).
         SizeChanged += (_, _) => FitTitle();
@@ -433,14 +433,14 @@ public sealed class MiniWindow : Window
             if (e.ClickCount == 1) DragMove();
         };
 
-        // 정사각 유지는 **크기 조절이 일어나는 동안**(WM_SIZING) 한다.
+        // 종횡비 유지는 **크기 조절이 일어나는 동안**(WM_SIZING) 한다.
         // Width/Height를 나중에 대입하면 Windows는 왼쪽·위를 고정한 채 늘리므로,
         // 우상단을 잡고 끌었을 때 창이 따라 움직였다. 끌고 있는 변을 그대로 두려면
         // 사각형 자체를 그 자리에서 고쳐야 한다.
         SourceInitialized += (_, _) =>
         {
             if (PresentationSource.FromVisual(this) is HwndSource source)
-                source.AddHook(KeepSquare);
+                source.AddHook(KeepAspect);
         };
         // 키보드로도 닿아야 한다 — 탭으로 들어오면 열어 둔다.
         //
@@ -466,7 +466,7 @@ public sealed class MiniWindow : Window
         IsVisibleChanged += (_, e) =>
         {
             if (e.NewValue is not true) return;
-            Reveal(IsMouseOver);
+            if (!_wideActive) Reveal(IsMouseOver);
         };
 
         ApplyText();
@@ -494,41 +494,60 @@ public sealed class MiniWindow : Window
         // 되살리기는 명시적으로 그 뜻을 가진 경로(트레이 "제어판 열기" 등)에서만 한다.
 
         Loc.CultureChanged += ApplyText;
-        Closed += (_, _) => Loc.CultureChanged -= ApplyText;
+        Closed += (_, _) =>
+        {
+            Loc.CultureChanged -= ApplyText;
+            _refreshTimer.Stop();
+            _wide?.Stop();
+        };
     }
 
-    // ---- 정사각 유지 (WM_SIZING) ----
+    // Both layouts share one taskbar window, overlay and artwork pipeline.
+    internal void ApplyLayout()
+    {
+        var wide = AppProfile.IsPreview && _settings.UseWidePanel;
+        if (WindowState != WindowState.Normal || (Content != null && wide == _wideActive)) return;
+        if (IsLoaded && ActualWidth > 0) SavePlacement();
+        _wideActive = wide;
+        double ratio = wide ? PanelGeometry.WideAspect : 1;
+        MinWidth = wide ? PanelGeometry.MinWide : PanelGeometry.MinSquare;
+        MaxWidth = wide ? PanelGeometry.MaxWide : PanelGeometry.MaxSquare;
+        MinHeight = MinWidth / ratio;
+        MaxHeight = MaxWidth / ratio;
+        Width = Math.Clamp(wide ? _settings.WidePanelWidth : _settings.PanelSize, MinWidth, MaxWidth);
+        Height = Width / ratio;
+        Topmost = !wide || _settings.WidePanelPinned;
+        WindowChrome.GetWindowChrome(this).CornerRadius = new CornerRadius(wide ? 10 : 0);
+        RestorePlacement();
+        if (wide)
+        {
+            _wide ??= new WidePlayer(this, _a, _settings);
+            Content = _wide;
+            _wide.SetTrack(_fetchedKey?.Title, _fetchedKey?.Artist, _fetchedKey?.Album, _fetchedKey?.Source);
+            _wide.SetArt(_cover.Source as BitmapSource);
+            _wide.SetStatus(_source.Text);
+            _wide.Localize();
+        }
+        else
+        {
+            Content = _square;
+            if (IsLoaded) Reveal(IsMouseOver);
+        }
+    }
+
+    // WM_SIZING
 
     private const int WmSizing = 0x0214;
     private const int WmExitSizeMove = 0x0232;
-    private const int WmszLeft = 1, WmszRight = 2, WmszTop = 3, WmszTopLeft = 4;
-    private const int WmszTopRight = 5, WmszBottom = 6, WmszBottomLeft = 7;
-
-    /// <summary>
-    /// 끌고 있는 변을 고정한 채 사각형을 정사각으로 고친다 — 이게 "창이 움직이지 않는다"의 핵심이다.
-    /// 좌우를 끌면 너비가, 위아래를 끌면 높이가 기준이 되고, 모서리는 너비를 기준으로 한다.
-    /// </summary>
-    private IntPtr KeepSquare(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    private IntPtr KeepAspect(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         // 끌기를 놓는 순간 자리를 적어 둔다(이동·크기 조절 둘 다 이 메시지로 끝난다).
         if (msg == WmExitSizeMove) { SavePlacement(); return IntPtr.Zero; }
         if (msg != WmSizing) return IntPtr.Zero;
 
         var rect = System.Runtime.InteropServices.Marshal.PtrToStructure<Rect32>(lParam);
-        var edge = wParam.ToInt32();
-
-        var width = rect.Right - rect.Left;
-        var height = rect.Bottom - rect.Top;
-
-        // 기준 변: 좌우만 끌면 너비, 위아래만 끌면 높이, 모서리는 너비.
-        var side = edge is WmszTop or WmszBottom ? height : width;
-
-        // 끌지 않는 쪽을 움직여 정사각으로 만든다.
-        if (edge is WmszLeft or WmszTopLeft or WmszBottomLeft) rect.Left = rect.Right - side;
-        else rect.Right = rect.Left + side;
-
-        if (edge is WmszTop or WmszTopLeft or WmszTopRight) rect.Top = rect.Bottom - side;
-        else rect.Bottom = rect.Top + side;
+        (rect.Left, rect.Top, rect.Right, rect.Bottom) = PanelGeometry.Resize(
+            rect.Left, rect.Top, rect.Right, rect.Bottom, wParam.ToInt32(), _wideActive, VisualTreeHelper.GetDpi(this).DpiScaleX);
 
         System.Runtime.InteropServices.Marshal.StructureToPtr(rect, lParam, fDeleteOld: false);
         handled = true;
@@ -630,15 +649,30 @@ public sealed class MiniWindow : Window
     {
         var area = SystemParameters.WorkArea;
 
-        if (_settings.PanelX is { } x && _settings.PanelY is { } y && OnSomeScreen(x, y))
+        var savedX = _wideActive ? _settings.WidePanelX : _settings.PanelX;
+        var savedY = _wideActive ? _settings.WidePanelY : _settings.PanelY;
+        // On the first switch, keep the same desktop corner as the original panel.
+        if (_wideActive && savedX is null && _settings.PanelX is double sx && _settings.PanelY is double sy)
+        {
+            double side = _settings.PanelSize;
+            savedX = sx + (sx + side / 2 > area.Left + area.Width / 2 ? side - Width : 0);
+            savedY = sy + (sy + side / 2 > area.Top + area.Height / 2 ? side - Height : 0);
+        }
+        if (savedX is { } x && savedY is { } y && OnSomeScreen(x, y))
         {
             Left = x;
             Top = y;
+            KeepOnScreen();
         }
         else
         {
             Left = area.Right - Width - EdgeMargin;
             Top = area.Bottom - Height - EdgeMargin;
+            if (_wideActive && _settings.OverlayY is double lyricsY &&
+                _settings.OverlayX is double lyricsX && lyricsX < Left + Width &&
+                lyricsX + _settings.OverlayWidth > Left && lyricsY < Top + Height &&
+                lyricsY + _settings.OverlayHeight > Top && lyricsY - Height - EdgeMargin >= area.Top)
+                Top = lyricsY - Height - EdgeMargin;
         }
     }
 
@@ -666,9 +700,18 @@ public sealed class MiniWindow : Window
         if (WindowState != WindowState.Normal) return;   // 최소화 중의 좌표는 의미가 없다
 
         KeepOnScreen();
-        _settings.PanelX = Left;
-        _settings.PanelY = Top;
-        _settings.PanelSize = Math.Clamp(ActualWidth, MinSize, MaxSize);
+        if (_wideActive)
+        {
+            _settings.WidePanelX = Left;
+            _settings.WidePanelY = Top;
+            _settings.WidePanelWidth = Math.Clamp(ActualWidth, MinWidth, MaxWidth);
+        }
+        else
+        {
+            _settings.PanelX = Left;
+            _settings.PanelY = Top;
+            _settings.PanelSize = Math.Clamp(ActualWidth, MinWidth, MaxWidth);
+        }
         _settings.Save();
     }
 
@@ -728,7 +771,7 @@ public sealed class MiniWindow : Window
         _hasServerCover = false;
         _hasSpotifyCover = false;
         _extrasFailed = false;
-        _cover.Source = null;      // 곡이 바뀌었다 — 앞 곡 표지를 남겨 두지 않는다
+        SetArtwork(null);
         ApplyMeaning(null);
         ApplyExtras(null);
 
@@ -1037,6 +1080,12 @@ public sealed class MiniWindow : Window
         extras is not { LoveKnown: true } ? "mini.love.unknown"
         : extras.Loved ? "mini.love.on" : "mini.love.off");
 
+    private void SetArtwork(BitmapSource? bitmap)
+    {
+        _cover.Source = bitmap;
+        if (_wideActive) _wide?.SetArt(bitmap);
+    }
+
     /// <summary>재생 앱이 준 표지 바이트를 건다. 성공하면 true(서버 커버를 부르지 않아도 된다).</summary>
     private bool ShowThumbnail(byte[]? bytes)
     {
@@ -1045,7 +1094,7 @@ public sealed class MiniWindow : Window
         var bitmap = Decode(new MemoryStream(bytes, writable: false));
         if (bitmap is null) return false;
 
-        _cover.Source = SquareTop(bitmap);
+        SetArtwork(SquareTop(bitmap));
         return true;
     }
 
@@ -1201,7 +1250,7 @@ public sealed class MiniWindow : Window
             if (bitmap is null) return;
 
             // 서버 커버는 자르지 않는다 — iTunes·Deezer는 정사각 원본(600px)을 그대로 준다.
-            _cover.Source = bitmap;
+            SetArtwork(bitmap);
             _hasServerCover = true;
         }
         catch (Exception)
@@ -1386,11 +1435,16 @@ public sealed class MiniWindow : Window
     // ---- 갱신(트레이와 동기화) ----
 
     /// <summary>가사 소스/상태 한 줄을 갱신한다(코디네이터 CurrentStatus 현지화 문자열).</summary>
-    public void SetStatus(string text) => _source.Text = text;
+    public void SetStatus(string text)
+    {
+        _source.Text = text;
+        _wide?.SetStatus(text);
+    }
 
     /// <summary>곡 제목/아티스트를 갱신한다. 곡 없으면 "재생 없음".</summary>
     public void SetTrack(string? title, string? artist, string? album = null, string? source = null)
     {
+        if (_wideActive) _wide?.SetTrack(title, artist, album, source);
         if (string.IsNullOrWhiteSpace(title))
         {
             _title.Text = _restTitle.Text = Loc.T("mini.noTrack");
@@ -1399,7 +1453,7 @@ public sealed class MiniWindow : Window
             _artist.Visibility = _restArtist.Visibility = Visibility.Collapsed;
             _extrasEpoch++;          // 진행 중인 조회 결과를 버린다
             _fetchedKey = null;
-            _cover.Source = null;
+            SetArtwork(null);
             _hasSpotifyCover = false;
             _hasServerCover = false;
             _extrasFailed = false;
@@ -1423,8 +1477,11 @@ public sealed class MiniWindow : Window
     }
 
     /// <summary>오버레이 표시 상태에 맞춰 토글 버튼 라벨을 갱신한다(트레이와 동기화).</summary>
-    public void SyncOverlayVisible(bool visible) =>
+    public void SyncOverlayVisible(bool visible)
+    {
         _overlayToggle.ToolTip = Loc.T(visible ? "mini.hideOverlay" : "mini.showOverlay");
+        _wide?.SyncLyrics(visible);
+    }
 
     /// <summary>재생 상태·컨트롤 가용성에 맞춰 재생 컨트롤 행을 갱신한다.</summary>
     public void RefreshPlayback()
@@ -1439,6 +1496,7 @@ public sealed class MiniWindow : Window
         _prev.IsEnabled = c.CanPrevious;
         _playPause.IsEnabled = c.CanPlayPause;
         _next.IsEnabled = c.CanNext;
+        _wide?.SetControls(c, playing);
     }
 
     /// <summary>현재 오프셋 라벨을 갱신한다(트레이 라벨과 동일 포맷).</summary>
@@ -1462,6 +1520,7 @@ public sealed class MiniWindow : Window
 
     private void ApplyText()
     {
+        _wide?.Localize();
         if (_previewBadge is not null) _previewBadge.Text = Loc.T("preview.label");
         Title = AppProfile.Label(Loc.T("mini.title"));
         SyncOverlayVisible(_a.IsOverlayVisible());
@@ -1494,7 +1553,7 @@ public sealed class MiniWindow : Window
         Show();
         WindowState = WindowState.Normal;
         Activate();
-        _a.ReviveOverlay();
+        if (!_wideActive) _a.ReviveOverlay();
     }
 
     /// <summary>종료 경로(트레이 종료 등)에서 실제 닫힘을 허용하고 창을 닫는다.</summary>

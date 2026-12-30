@@ -520,6 +520,7 @@ internal static class Program
                 {
                     ApplyTranslationConfig("settings");
                     overlay.ApplyStyle();
+                    miniWindow?.ApplyLayout();
                     foreach (var search in app.Windows.OfType<SearchWindow>()) search.UpdatePreview();
                     // 선호 음악 앱이 바뀌었을 수 있으므로 소스 선택도 다시 적용한다.
                     ApplySource(settings.PlaybackSource, settings.IncludeBrowsers);
@@ -789,7 +790,10 @@ internal static class Program
                     : Task.FromResult(Musebase.Core.Search.MeaningRequestResult.Of(
                         Musebase.Core.Search.MeaningRequestStatus.Unavailable)),
                 // 이 곡의 서버 화면을 브라우저로 열 때 쓴다(주소가 비면 그 버튼이 사라진다).
-                ServerEndpoint: () => settings.LyricsServerEndpoint),
+                ServerEndpoint: () => settings.LyricsServerEndpoint)
+                {
+                    ReadPanelPlayback = nowPlaying.ReadPanelPlayback,
+                },
                 settings);
 
             // 재생 중인 곡이 없거나 서버 주소를 안 넣었으면 물어보지 않는다 — 그건 오류가 아니라
