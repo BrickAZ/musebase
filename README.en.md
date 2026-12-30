@@ -10,10 +10,11 @@
 Edit the lyrics, style the overlay and follow each line with a synced Chinese translation.</p>
 
 <p>
-  <img src="docs/img/windows.svg" alt="Windows 10 (2004+) / 11">
-  <a href="https://github.com/BrickAZ/musebase/tree/personal"><img src="docs/img/branch.svg" alt="personal 0.23.1"></a>
-  <a href="LICENSE"><img src="docs/img/license.svg" alt="MPL 2.0"></a>
+  <a href="https://github.com/BrickAZ/musebase/releases/download/v0.24.0/Musebase-ZH-0.24.0-win-x64-Setup.exe"><img src="docs/img/get-installer-en.svg" width="158" alt="Download installer · EXE · 91.9 MiB"></a>
+  <a href="https://github.com/BrickAZ/musebase/releases/download/v0.24.0/Musebase-ZH-0.24.0-win-x64-Portable.zip"><img src="docs/img/get-portable-en.svg" width="158" alt="Download portable ZIP · ZIP · 85.9 MiB"></a>
 </p>
+
+<p><a href="https://github.com/BrickAZ/musebase/releases/tag/v0.24.0">v0.24.0</a> · Windows 10 / 11 (x64) · <a href="https://github.com/BrickAZ/musebase/releases/download/v0.24.0/SHA256SUMS.txt">SHA-256</a></p>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/desktop.webp">
@@ -26,22 +27,19 @@ Edit the lyrics, style the overlay and follow each line with a synced Chinese tr
 
 ## Getting started
 
+Choose one package for Windows 10 version 2004 or later, or Windows 11 (x64). Both include the .NET runtime.
+
+- [**Installer**](https://github.com/BrickAZ/musebase/releases/download/v0.24.0/Musebase-ZH-0.24.0-win-x64-Setup.exe) — Run the EXE, then open Musebase from the Start menu. This edition supports update checks and optional launch at sign-in.
+- [**Portable ZIP**](https://github.com/BrickAZ/musebase/releases/download/v0.24.0/Musebase-ZH-0.24.0-win-x64-Portable.zip) — Extract the entire archive to a writable folder and run `Musebase.ZH.exe`. Keep the adjacent `Profile` folder when upgrading.
+
 Start Musebase and play a track in the Spotify desktop app. Minimize Spotify and the lyrics stay on your Windows desktop. Tracks with word timing light up as you listen.
 
-**Run this edition from source for now.** A separate installer is planned. The upstream installer does not include these changes.
-
 <details>
-<summary><b>Run Musebase and choose Spotify</b></summary>
+<summary>First launch and download verification</summary>
 
-On Windows 10 version 2004 or later, or Windows 11, install Git and the .NET 8 SDK. Run these commands in PowerShell to use the [personal branch](https://github.com/BrickAZ/musebase/tree/personal).
+The app starts in Simplified Chinese and follows Spotify by default. Right-click the green **M** in the system tray to open settings (设置). Change the interface language under 常规 → 显示语言. Choose between the horizontal and square players in the same tab.
 
-```powershell
-git clone --branch personal --single-branch https://github.com/BrickAZ/musebase.git
-cd musebase
-dotnet run --project src/Musebase.Windows
-```
-
-Right-click the green **M** in the system tray and open **Settings**. Play a song in Spotify, then select only **Spotify** under **Sources → Preferred music apps**. Set the target language to `ZH` under **Translation**.
+The installer stores settings in `%LOCALAPPDATA%\BrickAZ\Musebase.ZH`. Both packages use separate profiles from the upstream app and the preview. The binaries are unsigned. Compare the downloaded file with the [SHA-256 checksums](https://github.com/BrickAZ/musebase/releases/download/v0.24.0/SHA256SUMS.txt).
 
 </details>
 
@@ -64,7 +62,7 @@ At `[01:12.000]`, the translation changes from “远处的灯塔闪了两下”
 
 ## Bilingual lyrics
 
-The overlay shows the original above the Chinese translation. Musebase prefers existing Chinese translations. Enable **Use API translation** to send lines that still need translation to the selected service.
+The overlay shows the original above the Chinese translation. Musebase prefers existing Chinese translations. **Use API translation** is on by default. It sends lines that still need translation to the selected service.
 
 <details>
 <summary>Translation options and lyric sources</summary>
@@ -97,10 +95,12 @@ The upstream project provides the overlay, editing, search and translation. This
 
 The opening animation uses a simulated Spotify window on a Windows 11 desktop. Musebase renders the overlay with original sample lyrics. The second animation demonstrates script conversion on Lo Ta-yu’s *你的样子*.
 
-[Translation guide](TRANSLATING.en.md) · [Telemetry](TELEMETRY.md) · [Release guide](RELEASING.md)
+[Build instructions (Chinese)](https://github.com/BrickAZ/musebase/blob/v0.24.0/WINDOWS-ZH.md) · [Translation guide](TRANSLATING.en.md)
 
 ```powershell
-dotnet build src/Musebase.Windows
+git clone --branch v0.24.0 --single-branch https://github.com/BrickAZ/musebase.git
+cd musebase
+dotnet build src/Musebase.Windows -p:MusebaseEdition=Installed
 dotnet test tests/Musebase.Core.Tests
 ```
 

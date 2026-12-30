@@ -10,10 +10,11 @@
 가사와 글꼴을 직접 바꾸고, 원문과 자동 번역된 중국어 가사를 함께 보세요.</p>
 
 <p>
-  <img src="docs/img/windows.svg" alt="Windows 10 (2004+) / 11">
-  <a href="https://github.com/BrickAZ/musebase/tree/personal"><img src="docs/img/branch.svg" alt="personal 0.23.1"></a>
-  <a href="LICENSE"><img src="docs/img/license.svg" alt="MPL 2.0"></a>
+  <a href="https://github.com/BrickAZ/musebase/releases/download/v0.24.0/Musebase-ZH-0.24.0-win-x64-Setup.exe"><img src="docs/img/get-installer-ko.svg" width="158" alt="설치판 다운로드 · EXE · 91.9 MiB"></a>
+  <a href="https://github.com/BrickAZ/musebase/releases/download/v0.24.0/Musebase-ZH-0.24.0-win-x64-Portable.zip"><img src="docs/img/get-portable-ko.svg" width="158" alt="포터블 다운로드 · ZIP · 85.9 MiB"></a>
 </p>
+
+<p><a href="https://github.com/BrickAZ/musebase/releases/tag/v0.24.0">v0.24.0</a> · Windows 10 / 11 (x64) · <a href="https://github.com/BrickAZ/musebase/releases/download/v0.24.0/SHA256SUMS.txt">SHA-256</a></p>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/desktop.webp">
@@ -26,22 +27,19 @@
 
 ## 시작하기
 
+Windows 10 버전 2004 이상 또는 Windows 11(x64)에서 사용할 수 있습니다. 두 버전 모두 .NET 런타임을 포함하므로 하나만 선택하세요.
+
+- [**설치판**](https://github.com/BrickAZ/musebase/releases/download/v0.24.0/Musebase-ZH-0.24.0-win-x64-Setup.exe)　EXE 파일을 실행해 설치한 뒤 시작 메뉴에서 Musebase를 엽니다. 업데이트 확인과 로그인 시 자동 실행을 지원합니다.
+- [**포터블 버전**](https://github.com/BrickAZ/musebase/releases/download/v0.24.0/Musebase-ZH-0.24.0-win-x64-Portable.zip)　쓰기 가능한 폴더에 ZIP 전체를 풀고 `Musebase.ZH.exe`를 실행하세요. 업데이트할 때는 설정과 캐시가 담긴 `Profile` 폴더를 보관하세요.
+
 Musebase를 실행하고 Spotify 데스크톱 앱에서 노래를 재생하세요. Spotify 창을 최소화해도 바탕 화면에 가사가 남습니다. 글자별 시간 정보가 있으면 노래에 맞춰 글자가 차례로 강조됩니다.
 
-**현재 중국어 간체 개선판은 소스에서 직접 실행할 수 있습니다.** 별도 설치 파일도 배포할 예정입니다. 원본 프로젝트의 설치 파일에는 이 버전의 변경 사항이 포함되어 있지 않습니다.
-
 <details>
-<summary><b>Windows에서 실행하고 Spotify 선택하기</b></summary>
+<summary>첫 실행과 다운로드 파일 확인</summary>
 
-Windows 10 버전 2004 이상 또는 Windows 11에서 Git과 .NET 8 SDK를 설치한 뒤 PowerShell에서 다음 명령으로 [personal 브랜치](https://github.com/BrickAZ/musebase/tree/personal)를 실행하세요.
+기본 언어는 중국어 간체이며 기본 재생 앱은 Spotify입니다. 시스템 트레이의 초록색 **M** 아이콘을 우클릭하고 ‘设置 → 常规 → 显示语言’에서 표시 언어를 바꿀 수 있습니다. 같은 탭에서 가로형과 정사각형 플레이어 중 하나를 선택하세요.
 
-```powershell
-git clone --branch personal --single-branch https://github.com/BrickAZ/musebase.git
-cd musebase
-dotnet run --project src/Musebase.Windows
-```
-
-시스템 트레이의 초록색 **M** 아이콘을 우클릭해 설정을 엽니다. Spotify에서 노래를 재생한 뒤 ‘소스 → 선호 음악 앱’에서 **Spotify**만 선택하세요. ‘번역’ 탭에서 번역 언어를 `ZH`로 설정하세요.
+설치판의 설정은 `%LOCALAPPDATA%\BrickAZ\Musebase.ZH`에 저장됩니다. 두 버전 모두 원본 및 미리 보기 버전과 설정을 따로 관리합니다. 이 버전에는 코드 서명이 없습니다. 다운로드한 파일의 [SHA-256 해시](https://github.com/BrickAZ/musebase/releases/download/v0.24.0/SHA256SUMS.txt)를 확인할 수 있습니다.
 
 </details>
 
@@ -64,7 +62,7 @@ dotnet run --project src/Musebase.Windows
 
 ## 이중 언어 가사
 
-원문 아래에 중국어 번역이 함께 표시됩니다. 가사 제공처의 중국어 번역을 먼저 사용하고, ‘API 번역 사용’을 켜면 번역이 없는 부분을 선택한 번역 서비스로 보냅니다.
+원문 아래에 중국어 번역이 함께 표시됩니다. 가사 제공처의 중국어 번역을 먼저 사용하고, ‘API 번역 사용’은 기본적으로 켜져 있으며 번역이 없는 부분을 선택한 번역 서비스로 보냅니다.
 
 <details>
 <summary>번역 설정과 가사 검색</summary>
@@ -97,10 +95,12 @@ Spotify로 음악을 들으면서 중국 음악 앱에서 익숙하게 쓰던 �
 
 첫 애니메이션은 Windows 11 바탕 화면에 Spotify 재생 창을 예시로 구성하고 Musebase의 실제 가사 표시 기능으로 직접 쓴 예시 가사를 보여 줍니다. 두 번째 애니메이션은 뤄다유의 《你的样子》로 번체와 간체를 비교합니다.
 
-[번역 가이드](TRANSLATING.md) · [사용 통계](TELEMETRY.md) · [배포 가이드](RELEASING.md)
+[빌드 안내(중국어)](https://github.com/BrickAZ/musebase/blob/v0.24.0/WINDOWS-ZH.md) · [번역 가이드](TRANSLATING.md)
 
 ```powershell
-dotnet build src/Musebase.Windows
+git clone --branch v0.24.0 --single-branch https://github.com/BrickAZ/musebase.git
+cd musebase
+dotnet build src/Musebase.Windows -p:MusebaseEdition=Installed
 dotnet test tests/Musebase.Core.Tests
 ```
 

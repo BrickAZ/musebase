@@ -10,10 +10,11 @@
 自定义歌词内容和外观，外语歌自动翻译，原文和简体中文同步显示。</p>
 
 <p>
-  <img src="docs/img/windows.svg" alt="Windows 10 (2004+) / 11">
-  <a href="https://github.com/BrickAZ/musebase/tree/personal"><img src="docs/img/branch.svg" alt="personal 0.23.1"></a>
-  <a href="LICENSE"><img src="docs/img/license.svg" alt="MPL 2.0"></a>
+  <a href="https://github.com/BrickAZ/musebase/releases/download/v0.24.0/Musebase-ZH-0.24.0-win-x64-Setup.exe"><img src="docs/img/get-installer-zh.svg" width="158" alt="下载安装版 · EXE · 91.9 MiB"></a>
+  <a href="https://github.com/BrickAZ/musebase/releases/download/v0.24.0/Musebase-ZH-0.24.0-win-x64-Portable.zip"><img src="docs/img/get-portable-zh.svg" width="158" alt="下载便携版 · ZIP · 85.9 MiB"></a>
 </p>
+
+<p><a href="https://github.com/BrickAZ/musebase/releases/tag/v0.24.0">v0.24.0</a> · Windows 10 / 11 (x64) · <a href="https://github.com/BrickAZ/musebase/releases/download/v0.24.0/SHA256SUMS.txt">SHA-256</a></p>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/desktop.webp">
@@ -26,26 +27,26 @@
 
 ## 快速开始
 
-打开 Musebase，在 Spotify 里放一首歌。即使把 Spotify 最小化，歌词也会留在 Windows 桌面上。歌词带有逐字时间轴时，唱到哪里就亮到哪里。
+支持 Windows 10 2004 及以上版本和 Windows 11（x64）。两个版本都自带 .NET 运行环境，选一个即可。
 
-**中文增强版目前从源码运行**，独立安装包还在计划中。上游安装包不含这里的中文改进。
+- [**安装版**](https://github.com/BrickAZ/musebase/releases/download/v0.24.0/Musebase-ZH-0.24.0-win-x64-Setup.exe)　适合日常使用。双击安装，从开始菜单打开，支持检查更新和开机启动。
+- [**便携版**](https://github.com/BrickAZ/musebase/releases/download/v0.24.0/Musebase-ZH-0.24.0-win-x64-Portable.zip)　完整解压到可写目录，运行 `Musebase.ZH.exe`。设置和缓存保存在旁边的 `Profile` 文件夹里，升级时请保留它。
+
+打开 Musebase，在 Spotify 桌面客户端放一首歌。即使把 Spotify 最小化，歌词也会留在桌面上。歌词带有逐字时间轴时，唱到哪里就亮到哪里。
 
 <details>
-<summary><b>展开查看运行命令和 Spotify 设置</b></summary>
+<summary>首次运行、配置目录与文件校验</summary>
 
-适用于 Windows 10 2004 及以上版本和 Windows 11。安装 Git 和 .NET 8 SDK，打开 PowerShell 运行以下命令。
+默认使用简体中文，歌词只跟随 Spotify。右键单击任务栏右侧的绿色 **M** 图标即可打开设置。图标可能收在 `^` 里。
+
+- 「常规」可切换横版和方形迷你播放器。「来源 → 首选播放器」可调整跟随的应用。
+- 安装版的设置和缓存位于 `%LOCALAPPDATA%\BrickAZ\Musebase.ZH`。两个版本与上游原版、预览版的配置互相独立。
+- 本版未使用代码签名证书。可在 PowerShell 中执行以下命令，把结果与 [SHA-256 校验值](https://github.com/BrickAZ/musebase/releases/download/v0.24.0/SHA256SUMS.txt) 中对应的文件比对。
 
 ```powershell
-git clone --branch personal --single-branch https://github.com/BrickAZ/musebase.git
-cd musebase
-dotnet run --project src/Musebase.Windows
+Get-FileHash -Algorithm SHA256 .\Musebase-ZH-0.24.0-win-x64-Setup.exe
+Get-FileHash -Algorithm SHA256 .\Musebase-ZH-0.24.0-win-x64-Portable.zip
 ```
-
-中文增强功能在 [`personal` 分支](https://github.com/BrickAZ/musebase/tree/personal)。启动后，右键单击任务栏右侧的绿色 **M** 图标，打开「设置」。图标可能收在 `^` 里。
-
-- 在「常规 → 显示语言」中选择「简体中文」。
-- 在 Spotify 桌面客户端播放一首歌，再到「来源 → 首选播放器」里只勾选 **Spotify**，保存后歌词就只跟随它。
-- 在「翻译」中把「译文语言」设为 `ZH`，听外语歌时就能看到简体中文译文。
 
 </details>
 
@@ -77,10 +78,10 @@ dotnet run --project src/Musebase.Windows
 
 ## 双语歌词
 
-听外语歌时，上一行是原文，下一行是中文。Musebase 优先用歌词源自带的中文翻译。开启「使用 API 翻译」后，遇到没有译文的句子，就会调用你选的翻译引擎自动翻译。
+听外语歌时，上一行是原文，下一行是中文。Musebase 优先用歌词源自带的中文翻译。「使用 API 翻译」默认开启，缺少译文的句子会发送给所选的翻译服务。可以在托盘菜单中关闭。
 
 <details>
-<summary>不用填密钥，怎么开自动翻译？</summary>
+<summary>哪些翻译服务不用填密钥？</summary>
 
 打开「设置 → 翻译」，将「译文语言」设为 `ZH`，选择 MyMemory 或「Google 翻译（无需 API 密钥）」。后者使用非官方网页接口。确认托盘菜单里的「使用 API 翻译」已勾选。
 
@@ -120,7 +121,7 @@ dotnet run --project src/Musebase.Windows
 <details>
 <summary>不打开 Spotify，能先看看桌面歌词吗？</summary>
 
-可以。退出已运行的 Musebase，在项目目录执行 `dotnet run --project src/Musebase.Windows -- --demo`，就能预览内置示例。
+可以。退出已运行的 Musebase，在 `Musebase.ZH.exe` 所在目录打开 PowerShell，执行 `.\Musebase.ZH.exe --demo`，就能预览内置示例。
 
 </details>
 
@@ -135,25 +136,27 @@ dotnet run --project src/Musebase.Windows
 —— 啊砖
 
 <details>
-<summary>原版功能、中文增强和开发进度</summary>
+<summary>中文增强版改了哪些地方？</summary>
 
 - **原版已有**　桌面歌词、逐字高亮、歌词编辑、样式设置、多源搜索和自动翻译。
 - **中文增强版**　完善简体中文界面，优先使用已有中文译文，增加本地繁转简和免密钥的 Google 翻译选项。
-- **本地预览中**　针对 Spotify 改进华语歌曲的版本匹配，让不同歌词源相互校对常见错字。这些改动尚未包含在 `personal` 分支中。
+- **Spotify 歌词匹配**　结合歌手、专辑、版本和时长筛选歌词。不同来源的上下文吻合时，校对部分常见错字，保留主歌词的时间轴。
 
 </details>
 
 <details>
 <summary>参与开发与演示说明</summary>
 
-在 `personal` 分支的仓库根目录构建和测试。
+安装 Git 和 .NET 8 SDK 后，在 PowerShell 中获取本次发布的源码并运行测试。
 
 ```powershell
-dotnet build src/Musebase.Windows
+git clone --branch v0.24.0 --single-branch https://github.com/BrickAZ/musebase.git
+cd musebase
+dotnet build src/Musebase.Windows -p:MusebaseEdition=Installed
 dotnet test tests/Musebase.Core.Tests
 ```
 
-[简体中文语言文件](https://github.com/BrickAZ/musebase/blob/personal/src/Musebase.Windows/i18n/zh-Hans.json) · [翻译指南](TRANSLATING.en.md) · [使用统计](TELEMETRY.md) · [发布指南](RELEASING.md)
+[中文增强版构建说明](https://github.com/BrickAZ/musebase/blob/v0.24.0/WINDOWS-ZH.md) · [简体中文语言文件](https://github.com/BrickAZ/musebase/blob/v0.24.0/src/Musebase.Windows/i18n/zh-Hans.json) · [翻译指南](TRANSLATING.en.md)
 
 首图使用 Windows 11 默认壁纸、模拟的 Spotify 播放窗口和原创示例歌词。歌词由 Musebase 的 Windows 悬浮窗组件绘制。[静态预览](docs/img/desktop.webp) · [繁简对照](docs/img/compare.webp)
 

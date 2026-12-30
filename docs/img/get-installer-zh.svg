@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="158" height="56" viewBox="0 0 158 56" role="img" aria-label="下载安装版 · EXE · 91.9 MiB">
+  <title>下载安装版 · EXE · 91.9 MiB</title>
+  <rect x=".5" y=".5" width="157" height="55" rx="14" fill="#1ED760" stroke="#1ED760"/>
+  <g transform="translate(13 16)" fill="none" stroke="#081D0E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+  </g>
+  <g font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Malgun Gothic, Noto Sans CJK SC, sans-serif">
+    <text x="46" y="25" fill="#081D0E" font-size="17" font-weight="700">下载安装版</text>
+    <text x="46" y="42" fill="#0E401E" font-size="12" font-weight="500">EXE · 91.9 MiB</text>
+  </g>
+</svg>
