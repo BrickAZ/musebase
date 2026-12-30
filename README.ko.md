@@ -8,11 +8,11 @@
 
 <i>구 <b>LyricsX for Windows</b>에서 이름을 바꿨습니다.</i>
 
-<a href="README.md">English</a> · <b>한국어</b>
+<a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <b>한국어</b>
 
 <img src="docs/img/demo.gif" width="480" alt="Musebase 데모">
 
-🌐 <a href="https://countnine.github.io/musebase-home/"><b>소개 페이지 · 데모</b></a> · ⬇️ <a href="https://github.com/countnine/musebase/releases/latest"><b>다운로드</b></a>
+<a href="https://github.com/BrickAZ/musebase/tree/personal"><b>중국어 개선판 소스 코드</b></a> · <a href="https://github.com/countnine/musebase/releases/latest"><b>원본 다운로드</b></a> · <a href="https://countnine.github.io/musebase-home/">원본 데모</a>
 
 </div>
 
@@ -42,7 +42,7 @@ Musebase는 재생 중인 곡의 가사를 자동으로 찾아 줄 단위(그리
 
 ## 다운로드 & 설치
 
-**[Releases](https://github.com/countnine/musebase/releases/latest)** 에서 최신 빌드를 받으세요:
+[원본 프로젝트의 릴리스 페이지](https://github.com/countnine/musebase/releases/latest)에서 제공하는 Windows 배포판에는 이 저장소의 [personal 브랜치](https://github.com/BrickAZ/musebase/tree/personal)에서 추가한 중국어 개선 사항이 포함되어 있지 않습니다.
 
 - **`Musebase-win-Setup.exe`** — 자동 업데이트 포함 설치(권장)
 - **`Musebase-win-Portable.zip`** — 설치 없이 압축 해제 후 실행
