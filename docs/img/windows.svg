@@ -2,11 +2,11 @@
   <title>Windows 10+</title>
   <clipPath id="end"><rect width="110" height="24" rx="5"/></clipPath>
   <g clip-path="url(#end)">
-    <path fill="#163853" d="M0 0h72v24H0z"/>
-    <path fill="#B6DEFF" d="M72 0H110v24H72z"/>
+    <path fill="#181818" d="M0 0h72v24H0z"/>
+    <path fill="#1ED760" d="M72 0H110v24H72z"/>
   </g>
   <g font-family="Segoe UI,DejaVu Sans,sans-serif" font-size="12" font-weight="600" text-anchor="middle">
-    <text x="36" y="16.2" fill="#fffaf1">Windows</text>
-    <text x="91" y="16.2" fill="#102c43">10+</text>
+    <text x="36" y="16.2" fill="#ffffff">Windows</text>
+    <text x="91" y="16.2" fill="#09130d">10+</text>
   </g>
 </svg>

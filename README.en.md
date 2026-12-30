@@ -2,30 +2,38 @@
 
 <a href="README.md">简体中文</a>　·　<b>English</b>　·　<a href="README.ko.md">한국어</a>
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/compare.webp">
-  <img src="docs/img/demo.gif" width="100%" alt="Musebase showing a line by Lo Ta-yu in Traditional and Simplified Chinese">
-</picture>
+<p><img src="docs/img/icon.png" width="68" alt="Musebase"></p>
+
+<h1>Musebase for Windows</h1>
+
+<p><b>Desktop lyrics for Spotify listeners who read Simplified Chinese</b><br>
+Edit the lyrics, style the overlay and follow each line with a synced Chinese translation.</p>
 
 <p>
-  <a href="https://github.com/BrickAZ/musebase/tree/personal"><img src="docs/img/branch.svg" alt="Source branch · personal 0.23.1"></a>
-  <img src="docs/img/windows.svg" alt="Windows 10 version 2004 or later and Windows 11">
+  <img src="docs/img/windows.svg" alt="Windows 10 (2004+) / 11">
+  <a href="https://github.com/BrickAZ/musebase/tree/personal"><img src="docs/img/branch.svg" alt="personal 0.23.1"></a>
   <a href="LICENSE"><img src="docs/img/license.svg" alt="MPL 2.0"></a>
 </p>
 
-<a href="#build-the-fork"><b>Build the fork</b></a>　·　<a href="#download--install">Upstream download</a>　·　<a href="docs/img/compare.webp">Still image</a>
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/desktop.webp">
+  <img src="docs/img/desktop.gif" width="100%" alt="Windows 11 illustration with a simulated Spotify player and a Musebase overlay highlighting the original lyrics above their Simplified Chinese translation.">
+</picture>
+
+<a href="#getting-started"><b>Get started</b></a> · <a href="#edit-the-lyrics">Edit lyrics</a> · <a href="#bilingual-lyrics">Bilingual lyrics</a> · <a href="#simplified-chinese">Simplified Chinese</a>
 
 </div>
 
-# Musebase for Windows
+## Getting started
 
-This fork of [countnine/musebase](https://github.com/countnine/musebase) adds a more complete Simplified Chinese interface, prefers existing Chinese translations and can display Traditional Chinese lyrics in Simplified Chinese without changing the saved lyrics.
+Start Musebase and play a track in the Spotify desktop app. Minimize Spotify and the lyrics stay on your Windows desktop. Tracks with word timing light up as you listen.
 
-The animation uses a short line from Lo Ta-yu’s *你的样子*. The Windows app renders both versions. The switch and gold highlights illustrate the five characters that change. See the [translation settings](docs/img/translation.png) and [appearance settings](docs/img/appearance.png).
+**Run this edition from source for now.** A separate installer is planned. The upstream installer does not include these changes.
 
-## Build the fork
+<details>
+<summary><b>Run Musebase and choose Spotify</b></summary>
 
-The [personal branch](https://github.com/BrickAZ/musebase/tree/personal) contains the Chinese enhancements. To run it on Windows with Git and the .NET 8 SDK, open PowerShell and run the following commands.
+On Windows 10 version 2004 or later, or Windows 11, install Git and the .NET 8 SDK. Run these commands in PowerShell to use the [personal branch](https://github.com/BrickAZ/musebase/tree/personal).
 
 ```powershell
 git clone --branch personal --single-branch https://github.com/BrickAZ/musebase.git
@@ -33,104 +41,70 @@ cd musebase
 dotnet run --project src/Musebase.Windows
 ```
 
-## How it works
+Right-click the green **M** in the system tray and open **Settings**. Play a song in Spotify, then select only **Spotify** under **Sources → Preferred music apps**. Set the target language to `ZH` under **Translation**.
 
-Musebase automatically finds the lyrics of the song you're playing, syncs them line-by-line
-(and word-by-word), and shows the **original text with its translation** as a transparent
-desktop overlay. Formerly called **LyricsX for Windows**, it’s a Windows-native rewrite of the macOS app
-[LyricsX](https://github.com/ddddxxx/LyricsX).
+</details>
 
-## Features
+## Edit the lyrics
 
-- **Automatic playback detection** — via Windows SMTC. Works with Spotify, Apple Music,
-  YouTube Music, and any player that supports media keys. Auto mode ignores browser sessions;
-  you can also lock onto a specific player.
-- **Multi-source lyrics search** — LRCLIB, NetEase, Kugou (酷狗), and QQ Music (QQ音乐),
-  merged and auto-ranked by quality. Sources can be toggled in Settings.
-- **Word-level karaoke** — character-by-character fill for sources that provide inline timing
-  (Kugou / QQ / NetEase), with line-level fallback otherwise.
-- **Bilingual display** — original and translated lines stacked together. Uses the source's own
-  translation first, and falls back to machine translation — **MyMemory** (free, no key),
-  **DeepL**, **Google Cloud Translation**, or **LibreTranslate** (your API key / endpoint).
-- **Desktop overlay** — transparent, click-through, always-on-top. Move/resize, fade in/out,
-  optional background panel, auto-hide on fullscreen apps / pause / mouse-over. Hover to show
-  media controls (previous / play-pause / next).
-- **Edit & export** — fix the current lyrics in-app (lossless), export to `.lrc`, or mark wrong
-  lyrics to suppress them.
-- **Offline cache** — found lyrics (with translations) are stored in SQLite for instant, offline replay.
-- **Localized UI — 19 languages** — the interface follows your system language (English fallback),
-  selectable in Settings. [Help translate »](TRANSLATING.md)
-- **Privacy** — your DeepL API key is stored **encrypted (Windows DPAPI)** and masked in the UI.
-- **Automatic updates** — Velopack delta updates from GitHub Releases.
+Right-click the tray icon and choose **Edit current lyrics**. In **Simple view**, select the translation language and edit either line. Keep the line timestamp to preserve word timing and the other translations.
 
-## Download & install
+<img src="docs/img/custom.webp" width="100%" alt="Two styles and translations of the same line at 01:12 with timing preserved">
 
-The Windows builds on the **[upstream releases page](https://github.com/countnine/musebase/releases/latest)** do not include the additional Chinese language features from this fork’s [personal branch](https://github.com/BrickAZ/musebase/tree/personal).
+<details>
+<summary>See an edited translation from the demo</summary>
 
-- **`Musebase-win-Setup.exe`** — installs with automatic updates (recommended).
-- **`Musebase-win-Portable.zip`** — no installation; unzip and run.
+At `[01:12.000]`, the translation changes from “远处的灯塔闪了两下” to “灯塔朝我眨了两下眼”. You can edit timestamps in the full view and export the result as an `.lrc` file from the tray.
 
-> The app isn't code-signed yet, so Windows SmartScreen may warn on first launch — choose
-> *More info → Run anyway*.
+<img src="docs/img/editor.png" width="582" alt="The Chinese translation at 01:12 in the Musebase editor">
 
-> **Upgrading from LyricsX for Windows (≤ 0.9.x):** the rename breaks the auto-update chain —
-> please install Musebase manually once. Your settings, cache, and encrypted API key are
-> migrated automatically on first launch.
+</details>
 
-### Requirements
+**Style the overlay** in **Settings → Overlay style**. Choose a font, outline, background and separate colors for the lyrics, highlight and translation. Unlock the overlay to drag or resize it. The font scales with the window. Lock it again to click through.
 
-- Windows 10 version 2004 (20H1) or later, or Windows 11
-- No .NET install required (builds are self-contained)
+## Bilingual lyrics
 
-## Usage
+The overlay shows the original above the Chinese translation. Musebase prefers existing Chinese translations. Enable **Use API translation** to send lines that still need translation to the selected service.
 
-1. Run `Musebase.exe` → a green **M** icon appears in the tray (the hidden-icons `^` area).
-2. Play music → lyrics appear automatically near the bottom of the screen.
-3. Right-click the tray icon:
-   - **Search lyrics…** — search and replace when auto-matching is wrong
-   - **Edit current lyrics… / Export (.lrc)…**
-   - **Playback source** — auto (ignores browsers) or a specific player
-   - **Move/resize overlay** — drag to reposition, then toggle off
-   - **Settings…** — display language, translation engine, lyrics sources, overlay style
-4. Overlay only (no playback): `Musebase.exe --demo`
+<details>
+<summary>Translation options and lyric sources</summary>
 
-### Machine translation (optional)
+MyMemory and the unofficial Google Translate web option work without an API key. Turn API translation off to use only existing and cached translations.
 
-Out of the box, lines without a translation in your target language are machine-translated via
-**MyMemory** (free, no key required). For higher quality, pick another engine in **Settings** and
-paste that engine's key — the key box follows the engine you select:
-[DeepL API](https://www.deepl.com/pro-api) (free tier: 500k characters/month) or
-[Google Cloud Translation](https://cloud.google.com/translate) (enable the API in the Google Cloud
-console and create an API key — paid, usage-based). Optionally, Musebase can switch back to the free
-engine automatically when the selected engine fails (quota, network). Translations are cached per
-line (each song is translated only once). Keys are stored encrypted.
+Musebase searches LRCLIB, NetEase, Kugou and QQ Music. Use **Search lyrics** to preview a different version. The tray controls shift the lyrics in 0.5-second steps.
 
-## Translating the UI
+[Translation settings](docs/img/translation.png) · [Appearance settings](docs/img/appearance.png)
 
-The interface ships in 19 languages (English + Korean hand-translated, plus DeepL seeds). Anyone can
-improve translations directly on GitHub — see **[TRANSLATING.md](TRANSLATING.md)**
-([English](TRANSLATING.en.md)).
+</details>
 
-## Build
+## Simplified Chinese
+
+Chinese lyrics can appear in Simplified Chinese without changing the saved lyrics or their timing. To see the original script, turn off **Display Chinese lyrics in Simplified Chinese** under **Settings → Translation**.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/compare.webp">
+  <img src="docs/img/demo.gif" width="100%" alt="Traditional and Simplified Chinese display for Lo Ta-yu’s 你的样子">
+</picture>
+
+## About this edition
+
+I use Spotify and wanted desktop lyrics like the ones I was used to in Chinese music apps. I picked [Musebase](https://github.com/countnine/musebase) because I liked using it. This fork focuses on Spotify listeners who prefer Simplified Chinese.
+
+The upstream project provides the overlay, editing, search and translation. This edition improves the Simplified Chinese interface, prefers existing Chinese translations and adds script conversion and a keyless Google Translate option.
+
+<details>
+<summary>Development and demo notes</summary>
+
+The opening animation uses a simulated Spotify window on a Windows 11 desktop. Musebase renders the overlay with original sample lyrics. The second animation demonstrates script conversion on Lo Ta-yu’s *你的样子*.
+
+[Translation guide](TRANSLATING.en.md) · [Telemetry](TELEMETRY.md) · [Release guide](RELEASING.md)
 
 ```powershell
-dotnet build src/Musebase.Windows          # dev build
-dotnet test  tests/Musebase.Core.Tests     # unit tests
+dotnet build src/Musebase.Windows
+dotnet test tests/Musebase.Core.Tests
 ```
 
-Releasing (Velopack + GitHub Releases) is documented in
-**[RELEASING.md](RELEASING.md)**.
-
-## Project structure
-
-```
-src/Musebase.Core/     # UI-agnostic domain: LRC parsing, providers, ranking, translation, cache
-src/Musebase.Engine/   # UI-agnostic orchestration: playback contracts, coordinator, view state
-src/Musebase.Windows/  # WPF app: SMTC detection, sync, overlay, tray, settings, i18n
-contracts/             # serialized contracts shared across platforms (PlaybackViewState)
-tools/                 # mt-bootstrap.ps1 (DeepL translation seeds)
-spikes/                # technical spikes (SMTC / overlay / search)
-```
+</details>
 
 ## License
 

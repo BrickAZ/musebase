@@ -2,30 +2,38 @@
 
 <a href="README.md">简体中文</a>　·　<a href="README.en.md">English</a>　·　<b>한국어</b>
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/compare.webp">
-  <img src="docs/img/demo.gif" width="100%" alt="Musebase에서 뤄다유의 노래 가사를 번체에서 간체로 바꾸는 모습">
-</picture>
+<p><img src="docs/img/icon.png" width="68" alt="Musebase"></p>
+
+<h1>Musebase 중국어 간체 개선판</h1>
+
+<p><b>Spotify로 음악을 듣는 중국어 간체 사용자를 위한 데스크톱 가사</b><br>
+가사와 글꼴을 직접 바꾸고, 원문과 자동 번역된 중국어 가사를 함께 보세요.</p>
 
 <p>
-  <a href="https://github.com/BrickAZ/musebase/tree/personal"><img src="docs/img/branch.svg" alt="소스 코드 · personal 0.23.1"></a>
-  <img src="docs/img/windows.svg" alt="Windows 10 버전 2004 이상 및 Windows 11">
+  <img src="docs/img/windows.svg" alt="Windows 10 (2004+) / 11">
+  <a href="https://github.com/BrickAZ/musebase/tree/personal"><img src="docs/img/branch.svg" alt="personal 0.23.1"></a>
   <a href="LICENSE"><img src="docs/img/license.svg" alt="MPL 2.0"></a>
 </p>
 
-<a href="#중국어-개선판-빌드"><b>중국어 개선판 빌드</b></a>　·　<a href="#다운로드--설치">원본 다운로드</a>　·　<a href="docs/img/compare.webp">정지 화면</a>
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/desktop.webp">
+  <img src="docs/img/desktop.gif" width="100%" alt="Windows 11 바탕 화면의 Spotify 재생 예시와 Musebase가 글자별로 강조하는 원문 및 중국어 간체 번역.">
+</picture>
+
+<a href="#시작하기"><b>시작하기</b></a> · <a href="#가사-편집">가사 편집</a> · <a href="#이중-언어-가사">이중 언어 가사</a> · <a href="#간체로-표시">간체로 표시</a>
 
 </div>
 
-# Musebase for Windows
+## 시작하기
 
-[countnine/musebase](https://github.com/countnine/musebase)를 기반으로 중국어 간체 UI를 보완한 버전입니다. 기존 중국어 번역을 우선 사용하며, 저장된 가사를 수정하지 않고 번체를 간체로 표시할 수 있습니다.
+Musebase를 실행하고 Spotify 데스크톱 앱에서 노래를 재생하세요. Spotify 창을 최소화해도 바탕 화면에 가사가 남습니다. 글자별 시간 정보가 있으면 노래에 맞춰 글자가 차례로 강조됩니다.
 
-위 애니메이션은 뤄다유의 〈你的样子〉 중 한 구절을 사용했습니다. 변환 전후의 가사는 Windows 앱의 실제 표시 기능으로 그렸으며, 스위치와 금색 강조는 달라지는 다섯 글자를 보여 주기 위해 덧붙였습니다. [번역 설정](docs/img/translation.png) · [화면 설정](docs/img/appearance.png)
+**현재 중국어 간체 개선판은 소스에서 직접 실행할 수 있습니다.** 별도 설치 파일도 배포할 예정입니다. 원본 프로젝트의 설치 파일에는 이 버전의 변경 사항이 포함되어 있지 않습니다.
 
-## 중국어 개선판 빌드
+<details>
+<summary><b>Windows에서 실행하고 Spotify 선택하기</b></summary>
 
-중국어 개선 사항은 [personal 브랜치](https://github.com/BrickAZ/musebase/tree/personal)에 있습니다. Windows에 Git과 .NET 8 SDK를 설치한 뒤 PowerShell에서 다음 명령을 실행하세요.
+Windows 10 버전 2004 이상 또는 Windows 11에서 Git과 .NET 8 SDK를 설치한 뒤 PowerShell에서 다음 명령으로 [personal 브랜치](https://github.com/BrickAZ/musebase/tree/personal)를 실행하세요.
 
 ```powershell
 git clone --branch personal --single-branch https://github.com/BrickAZ/musebase.git
@@ -33,117 +41,70 @@ cd musebase
 dotnet run --project src/Musebase.Windows
 ```
 
-## 작동 방식
+시스템 트레이의 초록색 **M** 아이콘을 우클릭해 설정을 엽니다. Spotify에서 노래를 재생한 뒤 ‘소스 → 선호 음악 앱’에서 **Spotify**만 선택하세요. ‘번역’ 탭에서 번역 언어를 `ZH`로 설정하세요.
 
-Musebase(구 LyricsX for Windows)는 재생 중인 곡의 가사를 자동으로 찾아 줄 단위(그리고 글자 단위)로 동기화하고,
-**원문과 번역을 함께** 투명한 데스크톱 오버레이로 보여줍니다. macOS 앱
-[LyricsX](https://github.com/ddddxxx/LyricsX)의 Windows 네이티브 재작성판입니다.
+</details>
 
-## 기능
+## 가사 편집
 
-- **자동 재생 감지** — Windows SMTC 기반. Spotify, Apple Music, YouTube Music 등 미디어 키를
-  지원하는 모든 플레이어 대응. 자동 모드는 브라우저 세션을 제외하며, 특정 플레이어 고정도 가능.
-- **다중 소스 가사 검색** — LRCLIB, NetEase, Kugou(酷狗), QQ Music(QQ音乐)을 통합 검색하고
-  품질 랭킹으로 최적 가사 자동 선택. 설정에서 소스별 켬/끔 가능.
-- **글자 단위 노래방** — 인라인 타이밍이 있는 소스(Kugou/QQ/NetEase)는 글자 단위로 채움,
-  없으면 줄 단위 폴백.
-- **이중언어 표시** — 원문과 번역을 2단으로. 가사 소스의 번역을 우선하고, 없으면 기계번역 —
-  **MyMemory**(무료·키 불필요), **DeepL**, **Google Cloud Translation**, **LibreTranslate**(키/엔드포인트 입력형),
-  **OpenRouter**(LLM — 모델을 직접 고름).
-- **데스크톱 오버레이** — 투명·클릭스루·항상 위. 이동/크기 조절, 페이드 인/아웃, 배경 판(선택),
-  전체화면·일시정지·마우스오버 시 자동 숨김. 마우스를 올리면 재생 컨트롤(이전/재생·일시정지/다음) 표시.
-- **편집·내보내기** — 현재 가사를 앱에서 무손실 수정, `.lrc` 내보내기, 틀린 가사 표시로 억제.
-- **가사 캐시** — 한 번 찾은 가사(번역 포함)를 SQLite에 저장해 재재생 시 즉시·오프라인 표시.
-- **다국어 UI — 19개 언어** — 시스템 언어를 따르며(영어 폴백) 설정에서 선택 가능.
-  [번역 기여 »](TRANSLATING.md)
-- **개인정보** — DeepL API 키는 **암호화(Windows DPAPI)** 저장, UI에서 마스킹 표시.
-- **자동 업데이트** — GitHub Releases 기반 Velopack 델타 업데이트.
+트레이 메뉴의 **현재 가사 편집**에서 ‘간편 보기’를 켜고 언어를 고르면 원문과 번역을 직접 수정할 수 있습니다. 줄 앞의 시간 태그를 그대로 두면 글자별 시간 정보와 다른 언어의 번역도 유지됩니다.
 
-## 다운로드 & 설치
+<img src="docs/img/custom.webp" width="100%" alt="01:12의 시간 정보는 유지하면서 번역과 가사 스타일을 바꾼 예시">
 
-[원본 프로젝트의 릴리스 페이지](https://github.com/countnine/musebase/releases/latest)에서 제공하는 Windows 배포판에는 이 저장소의 [personal 브랜치](https://github.com/BrickAZ/musebase/tree/personal)에서 추가한 중국어 개선 사항이 포함되어 있지 않습니다.
+<details>
+<summary>첫 화면에 나온 번역을 수정한 예시</summary>
 
-- **`Musebase-win-Setup.exe`** — 자동 업데이트 포함 설치(권장)
-- **`Musebase-win-Portable.zip`** — 설치 없이 압축 해제 후 실행
+`[01:12.000]`의 번역을 ‘远处的灯塔闪了两下’에서 ‘灯塔朝我眨了两下眼’으로 바꿨습니다. 전체 보기에서 시간 태그를 수정하거나 트레이 메뉴에서 `.lrc` 파일로 내보낼 수 있습니다.
 
-> 아직 코드 서명을 하지 않아 첫 실행 시 Windows SmartScreen 경고가 뜰 수 있습니다 —
-> *추가 정보 → 실행*을 선택하세요.
+<img src="docs/img/editor.png" width="582" alt="Musebase 가사 편집기에서 01:12의 중국어 번역을 수정한 화면">
 
-> **LyricsX for Windows(≤ 0.9.x)에서 넘어오는 경우:** 개명으로 자동 업데이트 연결이 끊겨
-> Musebase를 한 번 수동 설치해야 합니다. 설정·캐시·암호화된 API 키는 첫 실행 시 자동으로
-> 이전됩니다.
+</details>
 
-### 요구 사항
+**가사 꾸미기**　‘설정 → 오버레이 스타일’에서 글꼴, 외곽선, 배경과 원문·번역·강조 색을 바꿀 수 있습니다. 잠금을 풀고 창을 옮기거나 크기를 조절하면 글자 크기도 바뀝니다. 다시 잠그면 가사 아래에 있는 창을 클릭할 수 있습니다.
 
-- Windows 10 버전 2004(20H1) 이상 또는 Windows 11
-- .NET 설치 불필요(빌드는 self-contained)
+## 이중 언어 가사
 
-## 사용법
+원문 아래에 중국어 번역이 함께 표시됩니다. 가사 제공처의 중국어 번역을 먼저 사용하고, ‘API 번역 사용’을 켜면 번역이 없는 부분을 선택한 번역 서비스로 보냅니다.
 
-1. `Musebase.exe` 실행 → 트레이(숨김 아이콘 `^` 영역)에 녹색 **M** 아이콘 생성
-2. 음악 재생 → 화면 하단에 가사 자동 표시
-3. 트레이 아이콘 우클릭:
-   - **가사 검색…** — 자동 매칭이 틀렸을 때 직접 검색·교체
-   - **현재 가사 편집… / 내보내기(.lrc)…**
-   - **재생 소스** — 자동(브라우저 제외) 또는 특정 플레이어 고정
-   - **오버레이 위치 이동 모드** — 드래그로 이동 후 다시 해제
-   - **설정…** — 표시 언어, 번역 엔진, 가사 소스, 오버레이 스타일
-4. 오버레이만 확인(재생 없이): `Musebase.exe --demo`
+<details>
+<summary>번역 설정과 가사 검색</summary>
 
-### 기계번역 (선택)
+MyMemory와 Google 번역의 비공식 웹 인터페이스는 API 키 없이 사용할 수 있습니다. API 번역을 꺼도 기존 번역과 캐시된 번역은 표시됩니다.
 
-기본 상태에서는 대상 언어 번역이 없는 줄을 **MyMemory**(무료·키 불필요)로 자동 번역합니다.
-더 높은 품질을 원하면 **설정**에서 엔진을 고르고 그 엔진의 키를 넣으세요(키 입력란은 선택한 엔진을
-따라갑니다) — [DeepL API](https://www.deepl.com/pro-api) 무료 키(월 50만 자) 또는
-[Google Cloud Translation](https://cloud.google.com/translate)(Google Cloud 콘솔에서 API 사용 설정 후
-API 키 발급, 사용량 기반 유료). 선택한 엔진이 실패(할당량·네트워크)하면 무료 엔진으로 자동 전환하는
-옵션도 있습니다. 번역은 줄 단위로 캐시됩니다(같은 곡은 1회만 번역). 키는 암호화되어 저장됩니다.
+LRCLIB, NetEase, Kugou, QQ Music에서 가사를 검색합니다. 트레이 메뉴에서 다른 버전의 가사를 미리 보고 선택하거나 가사 싱크를 0.5초 단위로 조절할 수 있습니다.
 
-**OpenRouter**를 고르면 키 하나로 여러 LLM을 부를 수 있습니다(모델 칸에
-`anthropic/claude-opus-5` 같은 이름을 넣습니다). 다만 기계 번역기와 실패 방식이 다릅니다 —
-LLM은 두 줄을 한 문장으로 합치거나 설명을 덧붙일 수 있는데, 가사는 줄이 곧 타이밍이라 하나만
-밀려도 화면 전체가 어긋납니다. 그래서 **받은 줄 수가 원문과 다르면 그 묶음은 번역 없이 원문만**
-보여 줍니다(어긋난 자막보다 낫습니다).
+[번역 설정](docs/img/translation.png) · [가사 모양 설정](docs/img/appearance.png)
 
-### 글꼴
+</details>
 
-설정 → [오버레이 스타일]에서 글꼴을 고르거나 이름을 직접 넣을 수 있습니다(설치된 글꼴 목록이
-뜨지만, 패밀리 이름이 한글·영문 두 벌인 경우가 있어 직접 입력도 됩니다). 없는 이름이면 조용히
-Segoe UI로 내려가므로 글자가 사라지지 않습니다.
+## 간체로 표시
 
-### 가사 서버 (선택)
+저장된 원문과 시간 정보는 그대로 두고 화면에 표시되는 번체 가사를 간체로 바꿉니다. 원문을 보려면 ‘설정 → 번역’에서 ‘중국어 가사를 간체자로 표시’를 끄세요.
 
-여러 기기를 쓴다면 가사·번역 캐시를 서버 한 대에 모아 함께 쓸 수 있습니다. 한 기기가 찾아 둔 가사를
-다른 기기가 그대로 받아 **검색과 유료 번역을 반복하지 않습니다.** 설정 [소스] 탭에 주소와 토큰을
-넣으면 되고, 넣지 않으면 아무것도 달라지지 않습니다(서버가 꺼져 있어도 평소대로 동작).
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/compare.webp">
+  <img src="docs/img/demo.gif" width="100%" alt="뤄다유의 你的样子 가사를 번체와 간체로 표시한 모습">
+</picture>
 
-→ [가사 서버 사용 가이드](docs/lyrics-server-guide.md) · [설치·배포](src/Musebase.Server/deploy/README.md)
+## 이 버전을 만든 이유
 
-## UI 번역
+Spotify로 음악을 들으면서 중국 음악 앱에서 익숙하게 쓰던 데스크톱 가사 기능이 그리웠습니다. [Musebase](https://github.com/countnine/musebase)가 쓰기 편해서 이 프로젝트를 선택했습니다. 이 버전은 저처럼 중국어 간체로 가사를 읽는 Spotify 사용자를 위해 만들었습니다.
 
-인터페이스는 19개 언어로 제공됩니다(영어 + 한국어 손번역, 나머지는 DeepL 시드).
-누구나 GitHub에서 바로 번역을 개선할 수 있습니다 — **[TRANSLATING.md](TRANSLATING.md)**
-([English](TRANSLATING.en.md)) 참고.
+원본의 가사 오버레이, 편집, 검색, 번역 기능을 그대로 사용합니다. 중국어 간체 인터페이스를 다듬고 기존 중국어 번역을 우선 사용하도록 했습니다. 번체를 간체로 표시하는 기능과 API 키가 필요 없는 Google 번역 옵션도 추가했습니다.
 
-## 빌드
+<details>
+<summary>개발 및 데모 안내</summary>
+
+첫 애니메이션은 Windows 11 바탕 화면에 Spotify 재생 창을 예시로 구성하고 Musebase의 실제 가사 표시 기능으로 직접 쓴 예시 가사를 보여 줍니다. 두 번째 애니메이션은 뤄다유의 《你的样子》로 번체와 간체를 비교합니다.
+
+[번역 가이드](TRANSLATING.md) · [사용 통계](TELEMETRY.md) · [배포 가이드](RELEASING.md)
 
 ```powershell
-dotnet build src/Musebase.Windows          # 개발 빌드
-dotnet test  tests/Musebase.Core.Tests     # 유닛 테스트
+dotnet build src/Musebase.Windows
+dotnet test tests/Musebase.Core.Tests
 ```
 
-릴리스(Velopack + GitHub Releases) 절차는 **[RELEASING.md](RELEASING.md)** 참고.
-
-## 구조
-
-```
-src/Musebase.Core/     # UI 무관 도메인: LRC 파서, 제공자, 랭킹, 번역, 캐시
-src/Musebase.Engine/   # UI 무관 오케스트레이션: 재생 계약, 코디네이터, 표시 상태
-src/Musebase.Windows/  # WPF 앱: SMTC 감지, 동기화, 오버레이, 트레이, 설정, 다국어
-contracts/             # 플랫폼 공유 직렬화 계약 (PlaybackViewState)
-tools/                 # mt-bootstrap.ps1 (DeepL 번역 시드)
-spikes/                # 기술 검증 스파이크 (SMTC/오버레이/검색)
-```
+</details>
 
 ## 라이선스
 
